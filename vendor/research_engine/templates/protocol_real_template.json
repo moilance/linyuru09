@@ -1,0 +1,32 @@
+{
+  "protocol": "LINKED_V1",
+  "origin": "LOCAL_RESEARCH_DRAFT",
+  "baseline_hours": 6,
+  "exposure_hours": 48,
+  "stabilization_hours": 2,
+  "baseline_sd_max": null,
+  "baseline_diff_max": null,
+  "peak_tol": null,
+  "auc_tol": null,
+  "curve_rmse_tol": null,
+  "recovery_tol": null,
+  "deviation_detect": null,
+  "lab_validation_rmse_pp": null,
+  "lab_validation_max_abs_pp": null,
+  "max_feature_age_h": {
+    "do_min": null,
+    "temperature_range": null,
+    "rain24": null,
+    "feed_ratio": null,
+    "age_days": null,
+    "phago": null,
+    "osm": null,
+    "marker_log2": null
+  },
+  "min_feature_release_level": "L3",
+  "bootstrap_min_groups": 8,
+  "synthetic_warning_threshold": null,
+  "trajectory_frozen_at": null,
+  "method_status": "PI_REVIEW_REQUIRED",
+  "seed": 20261204
+}

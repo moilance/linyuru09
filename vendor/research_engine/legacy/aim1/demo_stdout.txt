@@ -1,0 +1,84 @@
+{
+  "status": "SYNTHETIC_ONLY",
+  "scientific_release": false,
+  "mac_arm64_environment": false,
+  "environment": {
+    "machine": "x86_64",
+    "system": "Linux",
+    "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+    "python": "3.13.5 (main, Jul 15 2026, 20:25:40) [GCC 14.2.0]",
+    "packages": {
+      "numpy": "2.3.5",
+      "pandas": "2.2.3",
+      "scipy": "1.17.0",
+      "statsmodels": "0.14.6",
+      "matplotlib": "3.10.8",
+      "psutil": "7.2.2",
+      "pytest": "9.0.2",
+      "threadpoolctl": "3.6.0"
+    },
+    "ram_bytes": 6236819456,
+    "available_bytes": 4878376960,
+    "swap_used_bytes": 0,
+    "disk_free_bytes": 31228088320,
+    "threadpools": [
+      {
+        "user_api": "blas",
+        "internal_api": "openblas",
+        "num_threads": 5,
+        "prefix": "libscipy_openblas",
+        "filepath": "/opt/pyvenv/lib/python3.13/site-packages/numpy.libs/libscipy_openblas64_-fdde5778.so",
+        "version": "0.3.30",
+        "threading_layer": "pthreads",
+        "architecture": "SkylakeX"
+      },
+      {
+        "user_api": "blas",
+        "internal_api": "openblas",
+        "num_threads": 4,
+        "prefix": "libscipy_openblas",
+        "filepath": "/opt/pyvenv/lib/python3.13/site-packages/scipy.libs/libscipy_openblas-6cdc3b4a.so",
+        "version": "0.3.30",
+        "threading_layer": "pthreads",
+        "architecture": "SkylakeX"
+      }
+    ],
+    "mac_arm64": false,
+    "threadpools_during_run": [
+      {
+        "user_api": "blas",
+        "internal_api": "openblas",
+        "num_threads": 4,
+        "prefix": "libscipy_openblas",
+        "filepath": "/opt/pyvenv/lib/python3.13/site-packages/numpy.libs/libscipy_openblas64_-fdde5778.so",
+        "version": "0.3.30",
+        "threading_layer": "pthreads",
+        "architecture": "SkylakeX"
+      },
+      {
+        "user_api": "blas",
+        "internal_api": "openblas",
+        "num_threads": 4,
+        "prefix": "libscipy_openblas",
+        "filepath": "/opt/pyvenv/lib/python3.13/site-packages/scipy.libs/libscipy_openblas-6cdc3b4a.so",
+        "version": "0.3.30",
+        "threading_layer": "pthreads",
+        "architecture": "SkylakeX"
+      }
+    ]
+  },
+  "elapsed_seconds": 6.4687770630007435,
+  "peak_self_RSS_bytes": 308944896,
+  "swap_after_bytes": 0,
+  "code_sha256": "94613a2dfc8ff917f24a8fa2566c0ed9266414be5b36499acc5c6b3bf34cf72b",
+  "primary_status": "ESTIMATED_DRAFT",
+  "mixed_model_status": "STOP_DIAGNOSTIC",
+  "limits": {
+    "threads": 4,
+    "soft_analysis_RSS_GB": 24,
+    "scope": "process RSS high-water mark; not machine-wide peak, not M5 benchmark"
+  },
+  "prediction_release": false,
+  "within_soft_RSS_budget": true,
+  "disk_free_meets_planning_target": false
+}

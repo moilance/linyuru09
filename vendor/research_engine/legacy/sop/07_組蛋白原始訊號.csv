@@ -1,0 +1,1 @@
+﻿study_id,assay_batch,animal_id,specimen_id,aliquot_id,method_id,mark,application_WB_or_IF,antibody_catalog,antibody_lot,total_H3_antibody_lot,rep,lane_or_ROI,exposure_setting,mark_raw,mark_background,H3_raw,H3_background,bridge_reference_id,specificity_evidence_source_id,source_id,raw_locator,measured_at,available_at,qc_status,reason

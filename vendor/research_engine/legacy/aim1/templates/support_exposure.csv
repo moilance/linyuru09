@@ -1,0 +1,1 @@
+tank_id,measured_at,available_at,sensor_id,salinity_value,salinity_unit,DO_mg_L,temperature_C,pH,calibration_id,management_event,source_id,qc,reason

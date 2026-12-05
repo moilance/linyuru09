@@ -1,0 +1,1 @@
+﻿record_id,farm_id,pond_id,cycle_id,observed_at,available_at,variable,value,unit,depth_m,instrument_id,method_id,qc,missing_reason,source_id,record_version

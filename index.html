@@ -1,0 +1,301 @@
+<!doctype html>
+<html lang="zh-Hant" data-type="software" data-radius="soft" data-buttons="solid" data-motion="full">
+  <head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <title>智慧養殖科研與數據平台</title>
+    <meta name="description" content="從資料上傳、統計分析、模型預測到科研快照，整合水產養殖資料的前後台平台。">
+    <meta name="page-type" content="software">
+    <meta name="site-kind" content="software">
+    <meta property="og:title" content="智慧養殖科研與數據平台">
+    <meta property="og:description" content="上傳養殖資料，執行統計與基線預測，並在同一個前台查看結果。">
+    <meta property="og:type" content="website">
+    <meta property="og:image" content="favicon.svg">
+    <meta name="twitter:card" content="summary_large_image">
+    <meta name="theme-color" content="#eef0f3">
+    <link rel="icon" href="favicon.svg">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link href="https://fonts.googleapis.com/css2?family=Geist:wght@400;500;600&family=Geist+Mono:wght@400;500&display=swap" rel="stylesheet">
+    <link rel="stylesheet" href="styles.css">
+  </head>
+  <body>
+    <!-- software / cool-grey-cobalt / Geist / nav-split / footer-statement / close-type / space / solid -->
+    <header class="nav" id="nav">
+      <div class="wrap nav__inner">
+        <a class="brand" href="#top" aria-label="回到智慧養殖科研控制台首頁">
+          <span class="mark" aria-hidden="true"><span></span><span></span><span></span></span>
+          <span>養殖科研控制台</span>
+        </a>
+        <nav class="nav__links" aria-label="主要導覽">
+          <a href="#overview">概覽</a>
+          <a href="#data-center">資料中台</a>
+          <a href="#models">模型</a>
+          <a href="#evidence">證據</a>
+          <a href="#governance">治理</a>
+        </nav>
+        <div class="nav__actions">
+          <a class="btn btn--primary nav__cta" href="#data-center">上傳資料 <span aria-hidden="true">↗</span></a>
+          <button class="nav__toggle" type="button" aria-label="開啟導覽" aria-expanded="false" aria-controls="mobile-menu">
+            <span></span><span></span>
+          </button>
+        </div>
+      </div>
+      <div class="mobile-menu" id="mobile-menu" hidden>
+        <a href="#overview">概覽</a>
+        <a href="#data-center">資料中台</a>
+        <a href="#models">模型</a>
+        <a href="#evidence">證據</a>
+        <a href="#governance">治理</a>
+        <a class="btn btn--primary" href="#data-center">上傳資料 <span aria-hidden="true">↗</span></a>
+      </div>
+    </header>
+
+    <main id="top">
+      <section class="hero section" data-enter>
+        <div class="wrap hero__grid">
+          <div class="hero__copy">
+            <p class="eyebrow">FASTAPI / SQLITE / RESEARCH SNAPSHOT</p>
+            <h1>智慧養殖科研與數據平台</h1>
+            <p class="hero__lead">後台接住 CSV、Excel 與 IoT 感測資料，完成統計摘要與基線預測；前台把資料資格、模型輸出與研究邊界放在同一個可追溯介面。</p>
+            <div class="btn-row">
+              <a class="btn btn--primary" href="#data-center">開始上傳資料 <span aria-hidden="true">↗</span></a>
+              <a class="btn btn--secondary" href="#governance">查看研究邊界</a>
+            </div>
+            <p class="hero__fact"><strong>CSV / XLSX</strong> 上傳 · <strong>SQLite</strong> 保存 · <strong>IoT</strong> 可接入</p>
+          </div>
+
+          <div class="app-frame hero__visual" role="img" aria-label="科研快照的資料與模型狀態介面">
+            <div class="app-frame__topline">
+              <span class="window-dots" aria-hidden="true"><i></i><i></i><i></i></span>
+              <span class="mono">research_snapshot / demo</span>
+              <span class="status-chip status-chip--blue">LOCAL</span>
+            </div>
+            <div class="app-frame__toolbar">
+              <span>科研驗收快照</span>
+              <span class="mono">v1.0 · 2032 data window</span>
+            </div>
+            <div class="mini-stat-grid">
+              <div><span class="mini-label">Trajectory</span><strong>ELIGIBLE_DRAFT</strong></div>
+              <div><span class="mini-label">Field windows</span><strong>720</strong></div>
+              <div><span class="mini-label">Bridge</span><strong>608 / 720</strong></div>
+            </div>
+            <div class="app-frame__chart">
+              <div class="chart-head"><span>exposure → recovery</span><span class="mono">R24 / pp</span></div>
+              <svg viewBox="0 0 600 180" aria-hidden="true">
+                <path class="grid-line" d="M0 30H600 M0 75H600 M0 120H600 M0 165H600"></path>
+                <path class="chart-line chart-line--a" d="M0 88 C55 86 74 82 108 89 S164 99 195 88 S258 78 287 96 S346 108 379 91 S438 70 468 86 S530 92 600 78"></path>
+                <path class="chart-line chart-line--r" d="M0 97 C48 91 81 92 112 96 S163 102 195 102 S253 127 287 110 S350 99 379 112 S437 147 468 119 S531 102 600 110"></path>
+                <path class="chart-line chart-line--s" d="M0 72 C51 70 79 75 112 72 S166 74 197 72 S253 80 287 75 S348 73 380 77 S434 83 468 78 S530 82 600 78"></path>
+                <circle class="chart-dot chart-dot--r" cx="468" cy="119" r="5"></circle>
+              </svg>
+              <div class="chart-axis"><span>T0</span><span>E48</span><span>R6</span><span>R24</span><span>R72</span></div>
+            </div>
+            <div class="app-frame__foot"><span class="mono">source: demo/results</span><span class="status-chip status-chip--green">checksums locked</span></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section--surface" id="overview" style="--h: 2">
+        <div class="wrap">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">01 / Coverage</p>
+              <h2>研究快照範圍</h2>
+              <p class="measure">先看資料可用到哪裡，再看模型能說什麼。這一頁只呈現工作包已產出的合成驗收證據。</p>
+            </div>
+            <div class="section-meta mono">origin / SYNTHETIC_ONLY<br>release / false</div>
+          </div>
+          <div class="metric-grid" aria-label="研究快照摘要">
+            <article class="metric-card"><span class="mini-label">Lab development</span><strong>36</strong><span>independent tanks</span></article>
+            <article class="metric-card"><span class="mini-label">Lab validation</span><strong>36</strong><span>independent tanks</span></article>
+            <article class="metric-card"><span class="mini-label">Field windows</span><strong data-report="field_windows">720</strong><span>scheduled windows</span></article>
+            <article class="metric-card metric-card--accent"><span class="mini-label">Trajectory eligible</span><strong data-report="trajectory_eligible">608</strong><span>bridge-qualified windows</span></article>
+          </div>
+          <div class="overview-grid">
+            <div class="panel panel--chart">
+              <div class="panel-head"><div><p class="eyebrow">Input availability</p><h3>三個分割的可用輸入</h3></div><span class="mono panel-code">coverage.csv</span></div>
+              <div class="coverage-chart" id="coverage-chart" aria-label="各分割可用輸入比例圖"></div>
+              <div class="legend"><span><i class="legend-dot legend-dot--a"></i>A / 環境與生產</span><span><i class="legend-dot legend-dot--b"></i>B / 免疫生理</span><span><i class="legend-dot legend-dot--c"></i>C / 靶向分子</span></div>
+            </div>
+            <aside class="panel panel--note">
+              <p class="eyebrow">Read first</p>
+              <h3>三個研究訊號</h3>
+              <ol class="signal-list">
+                <li><b>01</b><span>軌跡資格不是全量資料。720 個視窗中，608 個通過已鎖定的匹配條件。</span></li>
+                <li><b>02</b><span>新場域只有 2 個合成場，不能拿來宣稱泛化能力或正式信賴區間。</span></li>
+                <li><b>03</b><span>政策回放是離線閾值示例，不是實際警示時間，也不是養殖管理成效。</span></li>
+              </ol>
+            </aside>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section--surface" id="data-center" style="--h: 1.6">
+        <div class="wrap">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">02 / Data center</p>
+              <h2>資料進來，研究結果出去</h2>
+              <p class="measure">上傳養殖資料後，後台會保留資料集、計算結構與缺值摘要，並可指定目標欄位執行可重現的二元分類基線。IoT 端則透過同一個租戶邊界接收感測 JSON。</p>
+            </div>
+            <div class="section-meta"><span class="status-chip status-chip--blue" id="backend-status">後台檢查中</span><br><span class="mono" id="backend-mode">API / local SQLite</span></div>
+          </div>
+
+          <div class="data-layout">
+            <div class="panel data-panel">
+              <div class="panel-head"><div><p class="eyebrow">Upload / CSV · XLSX</p><h3>新增養殖資料集</h3></div><span class="mono panel-code">POST /api/upload_data</span></div>
+              <form class="data-form" id="upload-form">
+                <label class="field-label" for="tenant-id">資料租戶 / 養殖戶識別</label>
+                <input id="tenant-id" name="tenant_id" value="default" autocomplete="organization" placeholder="例如 farm-group-01">
+                <label class="field-label" for="data-file">資料檔案</label>
+                <input id="data-file" name="file" type="file" accept=".csv,.xlsx,.xls" required>
+                <p class="field-help">上限 25 MB。支援 UTF-8 / Big5 CSV 與 Excel；上傳後資料會寫入本機 SQLite。</p>
+                <button class="btn btn--primary" type="submit">上傳並檢查資料 <span aria-hidden="true">↗</span></button>
+                <p class="form-status" id="upload-status" role="status"></p>
+              </form>
+            </div>
+
+            <div class="panel data-panel">
+              <div class="panel-head"><div><p class="eyebrow">Datasets / SQLite</p><h3>已上傳資料集</h3></div><button class="btn btn--secondary btn--small" id="refresh-datasets" type="button">重新整理</button></div>
+              <div class="dataset-list" id="dataset-list"><p class="empty-state">啟動 FastAPI 後台後，這裡會顯示資料集。</p></div>
+            </div>
+          </div>
+
+          <div class="data-layout data-layout--lower">
+            <div class="panel data-panel">
+              <div class="panel-head"><div><p class="eyebrow">Analysis / baseline</p><h3>統計分析與模型預測</h3></div><span class="mono panel-code">POST /api/analyze</span></div>
+              <form class="data-form analysis-form" id="analysis-form">
+                <label class="field-label" for="analysis-dataset">選擇資料集</label>
+                <select id="analysis-dataset" required><option value="">請先上傳資料</option></select>
+                <label class="field-label" for="analysis-target">目標欄位（可留白做統計）</label>
+                <input id="analysis-target" placeholder="例如 y、event、survival">
+                <label class="field-label" for="analysis-features">特徵欄位（逗號分隔，可留白自動抓數值欄）</label>
+                <input id="analysis-features" placeholder="例如 temperature, dissolved_oxygen">
+                <button class="btn btn--primary" type="submit">執行分析 <span aria-hidden="true">↗</span></button>
+                <p class="form-status" id="analysis-status" role="status"></p>
+              </form>
+              <div class="analysis-output" id="analysis-output"><p class="empty-state">分析完成後，統計摘要與預測指標會顯示在這裡。</p></div>
+            </div>
+
+            <div class="panel data-panel">
+              <div class="panel-head"><div><p class="eyebrow">IoT / JSON intake</p><h3>感測器觀測入口</h3></div><span class="mono panel-code">POST /api/iot/observations</span></div>
+              <form class="data-form" id="iot-form">
+                <label class="field-label" for="iot-device">裝置 ID</label>
+                <input id="iot-device" value="demo-sensor-01" required>
+                <div class="form-columns">
+                  <div><label class="field-label" for="iot-farm">養殖戶</label><input id="iot-farm" placeholder="F01"></div>
+                  <div><label class="field-label" for="iot-pond">池號</label><input id="iot-pond" placeholder="P01"></div>
+                </div>
+                <label class="field-label" for="iot-values">感測值 JSON</label>
+                <textarea id="iot-values" rows="4">{"temperature_c":25.4,"dissolved_oxygen_mg_l":6.7,"ph":7.8}</textarea>
+                <button class="btn btn--secondary" type="submit">寫入感測觀測 <span aria-hidden="true">↗</span></button>
+                <p class="form-status" id="iot-status" role="status"></p>
+              </form>
+              <div class="iot-feed" id="iot-feed"><p class="empty-state">最近的 IoT 觀測會顯示在這裡。</p></div>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section--dark" id="models" style="--h: 2">
+        <div class="wrap">
+          <div class="section-head section-head--dark">
+            <div>
+              <p class="eyebrow">03 / Model comparison</p>
+              <h2>模型比較，保留拒判</h2>
+              <p class="measure">固定 L2 模型家族、訓練折內標準化，以及依場域與事件連通群組切分。看得到輸入層，也看得到它們失去多少樣本。</p>
+            </div>
+            <div class="filter-bar" aria-label="模型比較篩選器">
+              <label>資料分割<select id="partition-filter"><option value="development_nested_oof">開發 OOF</option><option value="later_cycle">較晚週期</option><option value="new_farm">新場域</option></select></label>
+              <label>比較層級<select id="tier-filter"><option value="A">A</option><option value="AE">A + E</option><option value="B">B</option><option value="BE">B + E</option><option value="C">C</option><option value="CE">C + E</option></select></label>
+            </div>
+          </div>
+          <div class="model-layout">
+            <div class="panel panel--inverse model-chart-panel">
+              <div class="panel-head"><div><p class="eyebrow">ABCE pair</p><h3 id="model-chart-title">預測效能分布</h3></div><span class="mono panel-code">metrics.csv</span></div>
+              <div class="model-bars" id="model-bars" aria-label="模型效能長條圖"></div>
+              <div class="model-axis"><span>0.00</span><span>0.25</span><span>0.50</span><span>0.75</span><span>1.00</span></div>
+            </div>
+            <div class="panel panel--table">
+              <div class="panel-head"><div><p class="eyebrow">Held-out view</p><h3>分割結果</h3></div><span class="status-chip status-chip--blue" id="model-origin">SYNTHETIC_ONLY</span></div>
+              <div class="table-wrap"><table><thead><tr><th>指標</th><th>數值</th><th>樣本</th><th>事件</th></tr></thead><tbody id="model-table-body"></tbody></table></div>
+              <p class="table-note">AUC 只表示這個合成快照中的排序能力；它沒有把結果轉成正式現場預警。</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="section section--surface" id="evidence" style="--h: 2">
+        <div class="wrap">
+          <div class="section-head">
+            <div>
+              <p class="eyebrow">04 / Lab evidence</p>
+              <h2>室內軌跡與獨立驗證</h2>
+              <p class="measure">E 是同時間相對對照的吞噬功能效果估計，單位是百分點。它不是池水當下的實測吞噬值。</p>
+            </div>
+            <div class="section-meta"><span class="status-chip status-chip--green">ELIGIBLE_DRAFT</span><br><span class="mono">model locked / 2027-01-01</span></div>
+          </div>
+          <div class="evidence-grid">
+            <div class="panel panel--trajectory">
+              <div class="panel-head"><div><p class="eyebrow">Trajectory delta</p><h3>相對 C 組的效果軌跡</h3></div><span class="mono panel-code">trajectory_model.json</span></div>
+              <div class="trajectory-wrap"><svg id="trajectory-chart" viewBox="0 0 760 300" role="img" aria-label="A、R、S 組在 T0、E48、R6、R24、R72 的相對效果軌跡"></svg></div>
+              <div class="legend"><span><i class="legend-dot legend-dot--a"></i>A</span><span><i class="legend-dot legend-dot--r"></i>R</span><span><i class="legend-dot legend-dot--s"></i>S</span><span class="mono">unit / percentage points</span></div>
+            </div>
+            <div class="panel effect-panel">
+              <div class="panel-head"><div><p class="eyebrow">Primary endpoint</p><h3>R24 R−A</h3></div><span class="mono panel-code">lab_primary.json</span></div>
+              <div class="effect-compare" id="effect-compare"></div>
+              <div class="method-note"><b>方法</b><span>缸平均、區組固定效果、條件置換；驗證 Study 不重新估參數。</span></div>
+            </div>
+          </div>
+          <div class="trajectory-callout"><span class="callout-line"></span><strong>608</strong><span>個場域視窗符合工作包的軌跡橋接條件。其餘視窗保留原因，不用補值。</span><span class="mono">field_input_audit.csv</span></div>
+        </div>
+      </section>
+
+      <section class="section section--dark" id="governance" style="--h: 2">
+        <div class="wrap">
+          <div class="section-head section-head--dark">
+            <div>
+              <p class="eyebrow">05 / Governance</p>
+              <h2>研究邊界寫進介面</h2>
+              <p class="measure">資料契約、核准時間、雜湊與拒判理由同時存在，避免控制台看起來像一個已部署的預警產品。</p>
+            </div>
+            <div class="section-meta mono">SHA-256 / tracked<br>scientific release / false</div>
+          </div>
+          <div class="lineage" aria-label="研究資料流">
+            <article class="lineage-node"><span class="node-index">01</span><h3>原始量測</h3><p>CSV、JSON、SQLite；輸入唯讀，新版本另建。</p><span class="node-tag">source</span></article>
+            <span class="lineage-arrow" aria-hidden="true">→</span>
+            <article class="lineage-node"><span class="node-index">02</span><h3>室內統計</h3><p>個體、獨立缸、分時點區組效果。</p><span class="node-tag">Aim 1</span></article>
+            <span class="lineage-arrow" aria-hidden="true">→</span>
+            <article class="lineage-node"><span class="node-index">03</span><h3>軌跡模型</h3><p>保留開發效果、獨立驗證與模型雜湊。</p><span class="node-tag">E</span></article>
+            <span class="lineage-arrow" aria-hidden="true">→</span>
+            <article class="lineage-node"><span class="node-index">04</span><h3>場域橋接</h3><p>以事前可得時間窗匹配；不回填未觀測值。</p><span class="node-tag">field</span></article>
+            <span class="lineage-arrow" aria-hidden="true">→</span>
+            <article class="lineage-node"><span class="node-index">05</span><h3>離線回放</h3><p>固定閾值示例；不產生真實管理操作。</p><span class="node-tag">offline</span></article>
+          </div>
+          <div class="governance-grid">
+            <div class="guardrail-card"><span class="status-chip status-chip--warning">NOT FOR DEPLOYMENT</span><h3>目前不能宣稱的事</h3><ul><li>不能把合成驗收當作真實科學或管理成效。</li><li>不能把 E 當成養殖池的實測生理值。</li><li>不能把離線政策回放當成已完成的預警介入。</li></ul></div>
+            <div class="policy-card"><div class="panel-head"><div><p class="eyebrow">Offline policy replay</p><h3>閾值示例的差異</h3></div><span class="mono panel-code">policy_summary.csv</span></div><div class="policy-table" id="policy-table"></div><p class="table-note">所有列均為合成資料；尚無實際預警完成時間、領先時間或管理效益。</p></div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer class="footer section" id="footer">
+      <div class="wrap footer__inner">
+        <div class="footer__close">
+          <div><p class="eyebrow">Evidence before action</p><h2>從資料快照開始核對</h2><p>開啟同一份輸出，先確認資料來源與資格，再閱讀模型指標。</p></div>
+          <a class="btn btn--primary btn--xl" href="#overview">開啟資料快照 <span aria-hidden="true">↗</span></a>
+        </div>
+        <div class="footer__directory">
+          <a class="brand" href="#top"><span class="mark" aria-hidden="true"><span></span><span></span><span></span></span><span>養殖科研控制台</span></a>
+          <div class="footer__links"><a href="#overview">概覽</a><a href="#data-center">資料中台</a><a href="#models">模型</a><a href="#evidence">證據</a><a href="#governance">治理</a></div>
+          <div class="footer__legal"><span>本機科研快照 · 2026</span><span class="mono">source files copied from demo/results</span></div>
+        </div>
+      </div>
+    </footer>
+
+    <div id="live-region" class="sr-only" aria-live="polite"></div>
+    <script src="app.js" defer></script>
+  </body>
+</html>

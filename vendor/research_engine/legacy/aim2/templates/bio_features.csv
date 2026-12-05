@@ -1,0 +1,1 @@
+﻿record_id,farm_id,pond_id,cycle_id,sample_id,method_id,feature_id,sample_at,result_at,available_at,release_level,release_review_id,value,unit,n_individuals,summary_type,within_pool_sd,qc,missing_reason,source_id,version

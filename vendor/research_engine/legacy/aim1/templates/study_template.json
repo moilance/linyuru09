@@ -1,0 +1,16 @@
+{
+  "study_id": "REPLACE_WITH_APPROVED_STUDY_ID",
+  "data_kind": "local_research",
+  "sap_version": "M1-python-v1",
+  "blocks": 3,
+  "tanks_per_group": 3,
+  "animals_per_time": 2,
+  "seed": 20261204,
+  "allocation": "uniform_within_batch_conditional_AR",
+  "min_phago_events": null,
+  "min_region_coverage": null,
+  "tost_margin_pp": null,
+  "water_pair_minutes": null,
+  "time_tolerance_hours": null,
+  "method_status": "PI_REVIEW_REQUIRED"
+}

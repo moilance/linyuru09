@@ -1,0 +1,1 @@
+﻿study_id,assay_batch,animal_id,specimen_id,aliquot_id,method_id,feature,rep,well_or_gate,readout_time_value,readout_time_unit,raw_signal,signal_unit,blank_signal,reference_signal,protein_mass_mg,dilution_factor,linear_range_rule,source_id,raw_locator,measured_at,available_at,qc_status,reason

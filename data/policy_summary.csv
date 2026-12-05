@@ -1,0 +1,5 @@
+partition,policy,scheduled,at_risk,served,events,alerted_event_windows,missed_including_reject,negative_alert_windows,unknown_alert_windows,note,origin
+later_cycle,A_only,216,214,198,33,8,25,17,0,"OFFLINE threshold example; no actual alert completion time, no lead-time or management benefit",SYNTHETIC_ONLY
+later_cycle,candidate_with_trajectory,216,214,198,33,12,21,19,1,"OFFLINE threshold example; no actual alert completion time, no lead-time or management benefit",SYNTHETIC_ONLY
+new_farm,A_only,72,72,68,17,5,12,5,0,"OFFLINE threshold example; no actual alert completion time, no lead-time or management benefit",SYNTHETIC_ONLY
+new_farm,candidate_with_trajectory,72,72,68,17,4,13,2,1,"OFFLINE threshold example; no actual alert completion time, no lead-time or management benefit",SYNTHETIC_ONLY

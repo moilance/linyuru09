@@ -1,0 +1,13 @@
+{
+  "freeze_sha256": "REPLACE_AFTER_FREEZE",
+  "sap_version": "M1-python-v1",
+  "reviewer": "",
+  "reviewed_at": "",
+  "rights_confirmed": false,
+  "ethics_confirmed": false,
+  "methods_and_thresholds_confirmed": false,
+  "independent_allocation_confirmed": false,
+  "blinded_qc_confirmed": false,
+  "local_environment_reviewed": false,
+  "analysis_draft_authorized": false
+}

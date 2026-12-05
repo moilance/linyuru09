@@ -1,0 +1,4 @@
+partition,scheduled,at_risk,followup_known,events,input_A,input_AE,input_B,input_BE,input_C,input_CE,eval_A,eval_AE,eval_B,eval_BE,eval_C,eval_CE,origin
+development,432,423,420,71,392,364,315,291,241,222,381,354,306,283,234,216,SYNTHETIC_ONLY
+later_cycle,216,214,207,33,198,181,149,139,121,113,189,173,140,131,115,108,SYNTHETIC_ONLY
+new_farm,72,72,68,17,68,63,53,50,46,43,64,59,50,47,44,41,SYNTHETIC_ONLY

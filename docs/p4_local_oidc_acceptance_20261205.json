@@ -1,0 +1,22 @@
+{
+  "status": "PASS",
+  "scope": "LOCAL_ONLY_NOT_CLOUD_ACCEPTANCE",
+  "issuer": "http://127.0.0.1:8080/realms/aqua-local",
+  "jwks_url": "http://127.0.0.1:8080/realms/aqua-local/protocol/openid-connect/certs",
+  "audience": "aqua-research-api",
+  "tests": {
+    "keycloak_discovery": "PASS",
+    "rs256_bearer_login": "PASS",
+    "tampered_token_rejected": "PASS",
+    "analyst_import_denied": "PASS",
+    "importer_preflight_accepted": "PASS",
+    "cross_project_detail_hidden": "PASS",
+    "secret_rotation": "PASS",
+    "scientific_release_lock": "PASS"
+  },
+  "secret_fingerprints": {
+    "v1_sha256": "1ffef063fa7faf7d41c5e66bfb17b8c72558c54541b54c04d730bdba7d71f7e5",
+    "v2_sha256": "e533b00c5c02037df3255cdc68aa60542a250869d3f76ed3132e60f10761003f"
+  },
+  "generated_at": "2026-12-05T07:17:08Z"
+}

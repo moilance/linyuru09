@@ -1,0 +1,151 @@
+{
+  "realm": "aqua-local",
+  "enabled": true,
+  "displayName": "Aqua Research Local Test",
+  "sslRequired": "none",
+  "registrationAllowed": false,
+  "rememberMe": false,
+  "roles": {
+    "realm": [
+      {"name": "viewer", "description": "Read-only local test access"},
+      {"name": "importer", "description": "Manual and IoT intake local test access"},
+      {"name": "qc_reviewer", "description": "QC review local test access"},
+      {"name": "analyst", "description": "Analysis job local test access"},
+      {"name": "pi", "description": "Research freeze local test access"},
+      {"name": "system_admin", "description": "Administrative local test access"}
+    ]
+  },
+  "clients": [
+    {
+      "clientId": "aqua-research-api",
+      "name": "Aqua Research API (local test)",
+      "enabled": true,
+      "protocol": "openid-connect",
+      "publicClient": true,
+      "clientAuthenticatorType": "none",
+      "directAccessGrantsEnabled": true,
+      "standardFlowEnabled": true,
+      "serviceAccountsEnabled": false,
+      "redirectUris": ["http://127.0.0.1:5173/*", "http://localhost:5173/*"],
+      "webOrigins": ["http://127.0.0.1:5173", "http://localhost:5173"],
+      "protocolMappers": [
+        {
+          "name": "project_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "project_id",
+            "claim.name": "project_id",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "farm_id",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-attribute-mapper",
+          "config": {
+            "user.attribute": "farm_id",
+            "claim.name": "farm_id",
+            "jsonType.label": "String",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "roles",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-usermodel-realm-role-mapper",
+          "config": {
+            "claim.name": "roles",
+            "jsonType.label": "String",
+            "multivalued": "true",
+            "id.token.claim": "true",
+            "access.token.claim": "true",
+            "userinfo.token.claim": "true"
+          }
+        },
+        {
+          "name": "api-audience",
+          "protocol": "openid-connect",
+          "protocolMapper": "oidc-audience-mapper",
+          "config": {
+            "included.client.audience": "aqua-research-api",
+            "access.token.claim": "true"
+          }
+        }
+      ]
+    }
+  ],
+  "users": [
+    {
+      "username": "local-importer",
+      "enabled": true,
+      "email": "local-importer@example.test",
+      "firstName": "Local",
+      "lastName": "Importer",
+      "emailVerified": true,
+      "attributes": {"project_id": ["SYNTHETIC-PROJECT"], "farm_id": ["SYN-FARM-01"]},
+      "credentials": [{"type": "password", "value": "local-test-password", "temporary": false}],
+      "realmRoles": ["importer"]
+    },
+    {
+      "username": "local-analyst",
+      "enabled": true,
+      "email": "local-analyst@example.test",
+      "firstName": "Local",
+      "lastName": "Analyst",
+      "emailVerified": true,
+      "attributes": {"project_id": ["SYNTHETIC-PROJECT"], "farm_id": ["SYN-FARM-01"]},
+      "credentials": [{"type": "password", "value": "local-test-password", "temporary": false}],
+      "realmRoles": ["analyst"]
+    },
+    {
+      "username": "local-pi",
+      "enabled": true,
+      "email": "local-pi@example.test",
+      "firstName": "Local",
+      "lastName": "PI",
+      "emailVerified": true,
+      "attributes": {"project_id": ["SYNTHETIC-PROJECT"], "farm_id": ["SYN-FARM-01"]},
+      "credentials": [{"type": "password", "value": "local-test-password", "temporary": false}],
+      "realmRoles": ["pi"]
+    },
+    {
+      "username": "local-qc-reviewer",
+      "enabled": true,
+      "email": "local-qc-reviewer@example.test",
+      "firstName": "Local",
+      "lastName": "QC",
+      "emailVerified": true,
+      "attributes": {"project_id": ["SYNTHETIC-PROJECT"], "farm_id": ["SYN-FARM-01"]},
+      "credentials": [{"type": "password", "value": "local-test-password", "temporary": false}],
+      "realmRoles": ["qc_reviewer"]
+    },
+    {
+      "username": "local-system-admin",
+      "enabled": true,
+      "email": "local-system-admin@example.test",
+      "firstName": "Local",
+      "lastName": "Admin",
+      "emailVerified": true,
+      "attributes": {"project_id": ["SYNTHETIC-PROJECT"], "farm_id": ["SYN-FARM-01"]},
+      "credentials": [{"type": "password", "value": "local-test-password", "temporary": false}],
+      "realmRoles": ["system_admin"]
+    },
+    {
+      "username": "local-viewer-other-project",
+      "enabled": true,
+      "email": "local-viewer-other-project@example.test",
+      "firstName": "Local",
+      "lastName": "OtherProject",
+      "emailVerified": true,
+      "attributes": {"project_id": ["OTHER-PROJECT"], "farm_id": ["FARM-B"]},
+      "credentials": [{"type": "password", "value": "local-test-password", "temporary": false}],
+      "realmRoles": ["viewer"]
+    }
+  ]
+}

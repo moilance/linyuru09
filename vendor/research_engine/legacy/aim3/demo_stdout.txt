@@ -1,0 +1,72 @@
+{
+  "source": "SYNTHETIC_ONLY",
+  "n_all": 320,
+  "calibration_n": 160,
+  "test": {
+    "scheduled": 160,
+    "served": 139,
+    "known": 150,
+    "eval_served": 131,
+    "events": 42,
+    "hit": 17,
+    "missed": 25,
+    "late_positive_alert": 0,
+    "negative_alert": 21,
+    "unknown_alert": 1,
+    "alerts": 39,
+    "pond_weeks_known": 42.857142857142854,
+    "false_alert_per_known_pond_week": 0.49000000000000005,
+    "event_sensitivity_all_known": 0.40476190476190477,
+    "lead_median_h": 34.880133430565,
+    "brier_common": 0.17768964882964672,
+    "brier_cal": 0.17909637703171938,
+    "ap": 0.5043033975045705,
+    "auc": 0.6997076023391813
+  },
+  "A_only": {
+    "scheduled": 160,
+    "served": 139,
+    "known": 150,
+    "eval_served": 131,
+    "events": 42,
+    "hit": 11,
+    "missed": 31,
+    "late_positive_alert": 0,
+    "negative_alert": 17,
+    "unknown_alert": 1,
+    "alerts": 29,
+    "pond_weeks_known": 42.857142857142854,
+    "false_alert_per_known_pond_week": 0.39666666666666667,
+    "event_sensitivity_all_known": 0.2619047619047619,
+    "lead_median_h": 23.488162843464444,
+    "brier_common": 0.19676313035123644,
+    "brier_cal": 0.19440143200892065,
+    "ap": 0.3955612681224591,
+    "auc": 0.6312865497076023
+  },
+  "tiers": {
+    "C": 63,
+    "B": 42,
+    "A": 34,
+    "REJECT": 21
+  },
+  "updates": 4,
+  "calibration_attempts": 12,
+  "threshold": 0.3,
+  "resource_scenario": {
+    "economic_FCR": 1.2881355932203389,
+    "kwh_per_kg_harvest": 2.0,
+    "water_m3_per_kg_harvest": 0.6
+  },
+  "carbon_scenario": {
+    "measured_exchange_co2e": 1251.9,
+    "electricity_co2e": 1500.0,
+    "partial_co2e": 2751.9,
+    "partial_intensity": 1.8346,
+    "boundary": "illustrative pond exchange plus electricity only; not complete LCA"
+  },
+  "elapsed_seconds": 0.13261395799963793,
+  "peak_rss_bytes": 161402880,
+  "platform": "Linux-6.18.64-x86_64-with-glibc2.41",
+  "python": "3.13.5"
+}

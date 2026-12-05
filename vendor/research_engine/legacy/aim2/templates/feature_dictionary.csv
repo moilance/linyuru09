@@ -1,0 +1,13 @@
+﻿feature_id,tier,definition_zh_TW,unit,eligibility
+sal_dev,A,池內鹽度最大絕對基線偏離,g/kg,事前基線；完整視窗及覆蓋
+sal_rate,A,相鄰有效觀測最大絕對變化率,g/kg/h,不跨缺口
+do_min,A,過去視窗溶氧最低值,mg/L,校正、覆蓋、量測深度
+temp_range,A,過去視窗水溫幅度,degC,校正、完整度
+feed_ratio,A,近期實際攝食對事前基線比值,ratio,分母、紀錄方法、時間
+rain24,A,過去24小時實測降雨量,mm,依官方資料定義重置及聚合
+rain_prob,A,已發布的分段降雨機率,probability,正式定義依產品；不可任意相加，合成48h值非官方欄位
+tide_exchange,A,潮汐與實際換水的候選交互特徵,待正式定義,基準面、實際換水、時間
+age_days,A,自放養至截點日數,day,週期ID與真實放養
+phago,B,通過L3之池級吞噬比例,fraction,合格內化、n、採樣與回報
+osmo,B,池級血淋巴滲透壓,mOsm/kg,未稀釋或核准回算、時間資格
+marker,C,獨立生物驗證之靶向分子相對特徵,依正式方法,L3、樣本、方法及回報；示範為log2_relative

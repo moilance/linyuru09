@@ -1,0 +1,469 @@
+from __future__ import annotations
+
+import hashlib
+import json
+from pathlib import Path
+from typing import Any, Optional
+
+import plotly.graph_objects as go
+from fastapi import Depends, FastAPI, File, Form, Header, HTTPException, Query, Request, UploadFile
+from fastapi.middleware.cors import CORSMiddleware
+from fastapi.responses import JSONResponse, Response
+from sqlalchemy import func, select
+from sqlalchemy.orm import Session
+
+from .auth import Principal, check_project, get_principal, require
+from .config import settings
+from .contracts import AnalysisJobRequest, FreezeRequest, IoTEvent, SubmitImportRequest
+from .db import AnalysisJob, Artifact, Cycle, Device, Farm, ImportBatch, Observation, Pond, Project, Snapshot, as_dict, get_session, init_schema, json_hash, new_id, now_iso, set_session_context
+from .importer import build_import_status, inspect_artifact, normalize_iot_event, persist_records, preflight_frame, standardize_frame
+from ..p3_dispatch import dispatch_pending_once, enqueue_job
+from ..p3_celery import celery_available
+from ..p4_observability import CONTENT_TYPE_LATEST, METRICS_AVAILABLE, generate_latest, new_request_id, observe_request
+
+
+app = FastAPI(
+    title="智慧水產養殖科研與風險預測平台 P1 API",
+    version="0.1.0-p1",
+    description="PostgreSQL-first research intake, provenance, QC, snapshot freeze, IoT contract and Plotly series API.",
+)
+app.add_middleware(
+    CORSMiddleware,
+    allow_origins=list(settings.allowed_origins),
+    allow_credentials=False,
+    allow_methods=["GET", "POST"],
+    allow_headers=["*"],
+)
+
+
+@app.middleware("http")
+async def p4_security_and_observability(request: Request, call_next):
+    started = __import__("time").perf_counter()
+    request_id = request.headers.get("X-Request-ID") or new_request_id()
+    response = await call_next(request)
+    response.headers["X-Request-ID"] = request_id
+    if settings.security_headers_enabled:
+        response.headers["X-Content-Type-Options"] = "nosniff"
+        response.headers["X-Frame-Options"] = "DENY"
+        response.headers["Referrer-Policy"] = "no-referrer"
+        response.headers["Permissions-Policy"] = "camera=(), microphone=(), geolocation=()"
+        if settings.hsts_enabled:
+            response.headers["Strict-Transport-Security"] = "max-age=31536000; includeSubDomains"
+    observe_request(request, response, started, request_id)
+    return response
+
+
+@app.on_event("startup")
+def startup() -> None:
+    init_schema()
+
+
+def db_session(principal: Principal = Depends(get_principal)):
+    session = get_session()
+    try:
+        set_session_context(session, principal.project_id)
+        yield session
+    finally:
+        session.close()
+
+
+def _scope(principal: Principal, project_id: str, farm_id: Optional[str] = None) -> None:
+    check_project(principal, project_id)
+    if principal.farm_id and farm_id and principal.farm_id != farm_id:
+        raise HTTPException(status_code=404, detail="資源不存在或不在目前 farm scope。")
+
+
+def _allowed_file(filename: str) -> str:
+    suffix = Path(filename or "").suffix.lower()
+    if suffix not in {".csv", ".xlsx"}:
+        raise HTTPException(status_code=415, detail="只接受 UTF-8/BOM CSV 或無巨集 XLSX；不執行巨集或公式。")
+    return suffix
+
+
+def _import_response(batch: ImportBatch, artifact: Artifact) -> dict[str, Any]:
+    return {
+        "import": as_dict(batch),
+        "artifact": {**as_dict(artifact), "storage_path": "controlled-object-storage"},
+        "source_provenance": {
+            "source_id": f"file:{artifact.sha256}", "sha256": artifact.sha256,
+            "received_at": artifact.received_at, "received_by": artifact.received_by,
+            "mapping_version": batch.mapping_version, "original_retained_read_only": True,
+        },
+    }
+
+
+@app.get("/api/v1/health")
+def health(session: Session = Depends(db_session)) -> dict[str, Any]:
+    project = session.get(Project, "SYNTHETIC-PROJECT") if settings.synthetic_mode else None
+    return {
+        "status": "ok", "stage": "P3_INFRASTRUCTURE", "database_url_scheme": settings.database_url.split(":", 1)[0],
+        "database_mode": "postgresql" if settings.database_url.startswith("postgres") else "sqlite-test-fallback",
+        "synthetic_mode": settings.synthetic_mode, "seed_project": project.id if project else None,
+        "worker": {
+            "celery_connected": False,
+            "celery_dependency_available": celery_available(),
+            "broker_configured": bool(settings.celery_broker_url),
+            "outbox_enabled": True,
+            "request_handlers_execute_research": False,
+        },
+        "p4": {
+            "auth_mode": settings.auth_mode,
+            "secret_provider": settings.secret_provider,
+            "oidc_configured": bool(settings.oidc_issuer_url and settings.oidc_jwks_url and settings.oidc_audience),
+            "metrics_available": METRICS_AVAILABLE,
+            "scientific_release_locked": True,
+        },
+    }
+
+
+@app.get("/metrics", include_in_schema=False)
+def metrics(x_metrics_token: Optional[str] = Header(default=None)) -> Response:
+    if not settings.synthetic_mode and x_metrics_token != settings.metrics_auth_token:
+        raise HTTPException(status_code=401, detail="metrics token required")
+    return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
+@app.get("/api/v1/me")
+def me(principal: Principal = Depends(get_principal)) -> dict[str, Any]:
+    return {"user_id": principal.user_id, "role": principal.role, "project_id": principal.project_id, "farm_id": principal.farm_id}
+
+
+@app.get("/api/v1/reference/contract")
+def contract(principal: Principal = Depends(get_principal)) -> dict[str, Any]:
+    return {
+        "schema_version": "0.1-proposed",
+        "transport": {"manual": ["CSV", "XLSX"], "iot": ["HTTPS JSON", "MQTT gateway seam"]},
+        "measurement": ["channel_id", "variable_code", "value", "unit"],
+        "event": ["device_id", "event_id", "sequence_no", "observed_at", "measurements", "firmware_version"],
+        "server_fields": ["project_id", "farm_id", "pond_id", "cycle_id", "received_at", "available_at", "qc_status", "source_id", "calibration_version"],
+        "unit_policy": {"salinity": "g/kg", "do": "mg/L", "temperature": "degC", "ph": "pH"},
+        "missing_value_policy": "保留缺值並標記 REVIEW/REJECT；不補零。",
+        "scientific_state": "P1 intake only; no released research model or management advice.",
+        "principal": {"user_id": principal.user_id, "role": principal.role, "project_id": principal.project_id},
+    }
+
+
+@app.get("/api/v1/dashboard")
+def dashboard(principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> dict[str, Any]:
+    require(principal, "read")
+    import_query = select(ImportBatch).where(ImportBatch.project_id == principal.project_id).order_by(ImportBatch.created_at.desc()).limit(20)
+    observation_query = select(func.count(Observation.id)).where(Observation.project_id == principal.project_id)
+    qualified_query = select(func.count(Observation.id)).where(Observation.project_id == principal.project_id, Observation.qc_status == "PASS")
+    if principal.farm_id:
+        import_query = import_query.where(ImportBatch.farm_id == principal.farm_id)
+        observation_query = observation_query.where(Observation.farm_id == principal.farm_id)
+        qualified_query = qualified_query.where(Observation.farm_id == principal.farm_id)
+    imports = list(session.scalars(import_query))
+    observations = session.scalar(observation_query) or 0
+    qualified = session.scalar(qualified_query) or 0
+    return {
+        "project_id": principal.project_id,
+        "imports": [as_dict(item) for item in imports],
+        "counts": {"observations_total": int(observations), "observations_qc_pass": int(qualified)},
+        "kpi_state": "ENGINEERING_INTAKE_ONLY",
+        "scientific_notice": "沒有合格快照與研究執行結果時，不顯示風險機率、效能或管理 KPI。",
+    }
+
+
+@app.post("/api/v1/imports/preflight")
+async def preflight_import(
+    file: UploadFile = File(...),
+    purpose: str = Form("monitoring"),
+    project_id: str = Form("SYNTHETIC-PROJECT"),
+    farm_id: Optional[str] = Form(None),
+    pond_id: Optional[str] = Form(None),
+    cycle_id: Optional[str] = Form(None),
+    study_id: Optional[str] = Form(None),
+    mapping_version: str = Form("p1-contract-v1"),
+    principal: Principal = Depends(get_principal),
+    session: Session = Depends(db_session),
+) -> dict[str, Any]:
+    require(principal, "import")
+    _scope(principal, project_id, farm_id)
+    if farm_id:
+        farm = session.get(Farm, farm_id)
+        if farm is None or farm.project_id != project_id:
+            raise HTTPException(status_code=404, detail="farm 不存在或不屬於 project。")
+    if pond_id:
+        pond = session.get(Pond, pond_id)
+        if pond is None or pond.farm_id != farm_id:
+            raise HTTPException(status_code=404, detail="pond 不存在或不屬於 farm。")
+    if cycle_id:
+        cycle = session.get(Cycle, cycle_id)
+        if cycle is None or cycle.pond_id != pond_id:
+            raise HTTPException(status_code=404, detail="cycle 不存在或不屬於 pond。")
+    suffix = _allowed_file(file.filename or "")
+    content = await file.read()
+    if not content:
+        raise HTTPException(status_code=400, detail="檔案為空。")
+    if len(content) > settings.max_upload_bytes:
+        raise HTTPException(status_code=413, detail=f"單檔上限為 {settings.max_upload_bytes // 1024 // 1024} MB。")
+    try:
+        inspection = inspect_artifact(content, suffix)
+        if inspection.archive_path_issue:
+            raise ValueError("XLSX 內含不安全的絕對路徑或 .. 路徑。")
+        if inspection.macro_present:
+            raise ValueError("拒收含 VBA 巨集的檔案；平台不執行巨集。")
+        if inspection.formula_cells:
+            raise ValueError("拒收含公式的 XLSX；未驗證的快取值不可作分析資料。")
+        summary = preflight_frame(inspection.frame)
+    except Exception as exc:
+        raise HTTPException(status_code=422, detail=f"P1 preflight 失敗：{exc}") from exc
+    from .storage import save_artifact
+    artifact_id, path, digest = save_artifact(content, file.filename or "upload.csv")
+    artifact = Artifact(
+        id=artifact_id, project_id=project_id, source_type="manual_file", filename=Path(file.filename or "upload.csv").name,
+        file_type=suffix.lstrip("."), sha256=digest, size_bytes=len(content), storage_path=str(path),
+        received_at=now_iso(), received_by=principal.user_id,
+        metadata_json={"formula_cells": inspection.formula_cells, "macro_present": inspection.macro_present, "preflight": summary},
+    )
+    session.add(artifact)
+    previous_artifact = session.scalar(select(Artifact).where(Artifact.project_id == project_id, Artifact.sha256 == digest, Artifact.id != artifact_id))
+    previous_import = None
+    if previous_artifact:
+        previous_import = session.scalar(select(ImportBatch).where(ImportBatch.artifact_id == previous_artifact.id).order_by(ImportBatch.created_at).limit(1))
+    batch = ImportBatch(
+        id=new_id("imp"), project_id=project_id, farm_id=farm_id, pond_id=pond_id, cycle_id=cycle_id, study_id=study_id,
+        artifact_id=artifact_id, purpose=purpose, mapping_version=mapping_version, status="PREFLIGHTED", created_by=principal.user_id,
+        created_at=now_iso(), duplicate_of=previous_import.id if previous_import else None, preview_json={"head": inspection.frame.head(10).fillna("").to_dict(orient="records"), "summary": summary}, qc_summary_json={},
+    )
+    session.add(batch)
+    session.commit()
+    response = _import_response(batch, artifact)
+    response["preflight"] = {"status": "READY", "duplicate_of": batch.duplicate_of, "formula_cells": inspection.formula_cells, "macro_present": inspection.macro_present}
+    return response
+
+
+@app.get("/api/v1/imports")
+def list_imports(principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> list[dict[str, Any]]:
+    require(principal, "read")
+    query = select(ImportBatch).where(ImportBatch.project_id == principal.project_id).order_by(ImportBatch.created_at.desc()).limit(100)
+    if principal.farm_id:
+        query = query.where(ImportBatch.farm_id == principal.farm_id)
+    return [as_dict(item) for item in session.scalars(query)]
+
+
+@app.get("/api/v1/imports/{import_id}")
+def import_detail(import_id: str, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> dict[str, Any]:
+    require(principal, "read")
+    batch = session.get(ImportBatch, import_id)
+    if batch is None:
+        raise HTTPException(status_code=404, detail="找不到匯入批次。")
+    _scope(principal, batch.project_id, batch.farm_id)
+    artifact = session.get(Artifact, batch.artifact_id)
+    if artifact is None:
+        raise HTTPException(status_code=500, detail="原始來源索引遺失。")
+    return _import_response(batch, artifact)
+
+
+@app.post("/api/v1/imports/{import_id}/submit")
+def submit_import(import_id: str, request: SubmitImportRequest, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> dict[str, Any]:
+    require(principal, "import")
+    batch = session.get(ImportBatch, import_id)
+    if batch is None:
+        raise HTTPException(status_code=404, detail="找不到匯入批次。")
+    _scope(principal, batch.project_id, batch.farm_id)
+    artifact = session.get(Artifact, batch.artifact_id)
+    if artifact is None:
+        raise HTTPException(status_code=500, detail="原始來源索引遺失。")
+    if batch.status in {"QC_PASS", "QC_REVIEW", "QC_REJECT"}:
+        return {"import": as_dict(batch), "idempotent": True, "message": "此匯入已提交；不重複寫入。"}
+    if not request.acknowledge_preview:
+        raise HTTPException(status_code=409, detail="請確認 preflight 預覽後再提交。")
+    path = Path(artifact.storage_path)
+    try:
+        inspection = inspect_artifact(path.read_bytes(), f".{artifact.file_type}")
+        records = standardize_frame(
+            inspection.frame, content_sha256=artifact.sha256, project_id=batch.project_id,
+            farm_id=batch.farm_id, pond_id=batch.pond_id, cycle_id=batch.cycle_id, study_id=batch.study_id,
+            source_type="manual_file", mapping_version=batch.mapping_version, received_at=artifact.received_at,
+        )
+    except Exception as exc:
+        batch.status = "QC_REJECT"
+        batch.qc_summary_json = {"fatal": str(exc)}
+        session.commit()
+        raise HTTPException(status_code=422, detail=f"標準化失敗：{exc}") from exc
+    for record in records:
+        record["artifact_id"] = artifact.id
+        record["import_id"] = batch.id
+    counts = persist_records(session, records, import_id=batch.id)
+    batch.status = build_import_status(counts)
+    batch.submitted_by = principal.user_id
+    batch.submitted_at = now_iso()
+    batch.qc_summary_json = counts
+    session.commit()
+    return {"import": as_dict(batch), "counts": counts, "source_provenance": {"source_id": f"file:{artifact.sha256}", "sha256": artifact.sha256, "original_retained_read_only": True}}
+
+
+@app.post("/api/v1/iot/events")
+def ingest_iot(
+    event: IoTEvent,
+    x_device_token: Optional[str] = Header(default=None),
+    principal: Principal = Depends(get_principal),
+    session: Session = Depends(db_session),
+) -> JSONResponse:
+    require(principal, "import")
+    if not x_device_token:
+        raise HTTPException(status_code=401, detail="缺少可撤銷的 device token。")
+    device = session.get(Device, event.device_id)
+    if device is None or device.status != "ACTIVE":
+        raise HTTPException(status_code=403, detail="未知或已撤銷的裝置。")
+    if hashlib.sha256(x_device_token.encode()).hexdigest() != device.token_hash:
+        raise HTTPException(status_code=403, detail="device token 無效。")
+    _scope(principal, device.project_id, device.farm_id)
+    records = normalize_iot_event(
+        event, project_id=device.project_id, farm_id=device.farm_id, pond_id=device.pond_id, cycle_id=device.cycle_id,
+        calibration_version=device.calibration_version, source_id=f"iot:{event.device_id}:{event.event_id}",
+    )
+    counts = persist_records(session, records)
+    session.commit()
+    status = "ACCEPTED" if counts["conflict"] == 0 else "ACCEPTED_WITH_CONFLICT_QC"
+    return JSONResponse(status_code=202, content={"status": status, "ack_after_persist": True, "event_id": event.event_id, "counts": counts, "server_scope": {"project_id": device.project_id, "farm_id": device.farm_id, "pond_id": device.pond_id, "cycle_id": device.cycle_id}, "scientific_state": "INGESTED_NOT_RESEARCH_RELEASED"})
+
+
+@app.get("/api/v1/observations/series")
+def observation_series(
+    variable_code: str = Query(...),
+    farm_id: Optional[str] = Query(default=None),
+    pond_id: Optional[str] = Query(default=None),
+    include_review: bool = Query(default=False),
+    principal: Principal = Depends(get_principal),
+    session: Session = Depends(db_session),
+) -> dict[str, Any]:
+    require(principal, "read")
+    if principal.farm_id and farm_id is None:
+        farm_id = principal.farm_id
+    _scope(principal, principal.project_id, farm_id)
+    statuses = ["PASS", "REVIEW"] if include_review else ["PASS"]
+    query = select(Observation).where(Observation.project_id == principal.project_id, Observation.variable_code == variable_code, Observation.qc_status.in_(statuses)).order_by(Observation.observed_at_utc)
+    if farm_id:
+        query = query.where(Observation.farm_id == farm_id)
+    if pond_id:
+        query = query.where(Observation.pond_id == pond_id)
+    rows = list(session.scalars(query.limit(2000)))
+    fig = go.Figure()
+    fig.add_trace(go.Scatter(
+        x=[row.observed_at_utc for row in rows], y=[row.value for row in rows], mode="lines+markers",
+        connectgaps=False, name=variable_code, customdata=[[row.qc_status, row.unit, row.source_id] for row in rows],
+        hovertemplate="%{x}<br>%{y} %{customdata[1]}<br>QC=%{customdata[0]}<br>%{customdata[2]}<extra></extra>",
+    ))
+    fig.update_layout(template="plotly_white", title=f"{variable_code}｜合格時間序列", xaxis_title="observed_at (UTC)", yaxis_title=variable_code, margin=dict(l=48, r=24, t=56, b=48))
+    return {"figure": fig.to_plotly_json(), "points": len(rows), "variable_code": variable_code, "source": "PostgreSQL observation query", "no_data_is_not_zero": True}
+
+
+@app.post("/api/v1/snapshots/freeze")
+def freeze_snapshot(request: FreezeRequest, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> dict[str, Any]:
+    require(principal, "freeze")
+    batches = [session.get(ImportBatch, item) for item in request.import_ids]
+    if any(item is None for item in batches):
+        raise HTTPException(status_code=404, detail="有匯入批次不存在。")
+    if any(item.project_id != principal.project_id for item in batches if item):
+        raise HTTPException(status_code=404, detail="匯入批次不在目前 project scope。")
+    if principal.farm_id and any(item.farm_id != principal.farm_id for item in batches if item):
+        raise HTTPException(status_code=404, detail="匯入批次不在目前 farm scope。")
+    if any(item.created_by == principal.user_id for item in batches if item):
+        raise HTTPException(status_code=403, detail="上傳者不能核准／凍結自己建立的匯入批次。")
+    if any(item.status != "QC_PASS" for item in batches if item):
+        raise HTTPException(status_code=409, detail="只有 QC_PASS 且沒有未解決 QC 的批次才能凍結。")
+    observations = list(session.scalars(select(Observation).where(Observation.import_id.in_(request.import_ids)).order_by(Observation.id)))
+    manifest = {
+        "schema_version": "snapshot-v1", "project_id": principal.project_id, "import_ids": request.import_ids,
+        "artifact_sha256": [session.get(Artifact, item.artifact_id).sha256 for item in batches if item],
+        "observation_ids": [item.id for item in observations], "counts": {"observations": len(observations)},
+        "created_by": principal.user_id, "created_at": now_iso(), "approval_note": request.approval_note,
+    }
+    snapshot = Snapshot(id=new_id("snap"), project_id=principal.project_id, name=request.name, created_by=principal.user_id, created_at=now_iso(), manifest_json=manifest, manifest_sha256=json_hash(manifest))
+    session.add(snapshot)
+    session.commit()
+    return {"snapshot": as_dict(snapshot), "release_state": "FROZEN_FOR_RESEARCH_REVIEW_ONLY", "model_release": False}
+
+
+@app.post("/api/v1/analysis-jobs")
+def create_analysis_job(request: AnalysisJobRequest, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> JSONResponse:
+    require(principal, "jobs")
+    snapshot = session.get(Snapshot, request.snapshot_id)
+    if snapshot is None or snapshot.project_id != principal.project_id:
+        raise HTTPException(status_code=404, detail="找不到 snapshot 或 scope 不符。")
+    existing = session.scalar(select(AnalysisJob).where(AnalysisJob.idempotency_key == request.idempotency_key))
+    if existing:
+        return JSONResponse(status_code=200, content={"job": as_dict(existing), "idempotent": True, "worker": "CELERY_NOT_CONNECTED"})
+    job = AnalysisJob(
+        id=new_id("job"), project_id=principal.project_id, snapshot_id=snapshot.id, job_type=request.job_type,
+        status="QUEUED", idempotency_key=request.idempotency_key, parameters_json=request.parameters,
+        created_by=principal.user_id, created_at=now_iso(),
+    )
+    session.add(job)
+    session.flush()
+    enqueue_job(session, job)
+    session.commit()
+    dispatch = dispatch_pending_once(session, limit=1)
+    worker_state = "CELERY_CONNECTED" if dispatch["dispatched"] else "CELERY_NOT_CONNECTED"
+    return JSONResponse(status_code=202, content={"job": as_dict(job), "worker": worker_state, "outbox": dispatch, "message": "已入列；HTTP request 不執行研究運算。"})
+
+
+@app.get("/api/v1/analysis-jobs")
+def list_analysis_jobs(principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> list[dict[str, Any]]:
+    require(principal, "read")
+    jobs = session.scalars(select(AnalysisJob).where(AnalysisJob.project_id == principal.project_id).order_by(AnalysisJob.created_at.desc()).limit(20))
+    summaries = []
+    for job in jobs:
+        item = as_dict(job)
+        item.pop("result_json", None)
+        item.pop("error_message", None)
+        summaries.append(item)
+    return summaries
+
+
+@app.get("/api/v1/analysis-jobs/{job_id}")
+def get_analysis_job(job_id: str, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> dict[str, Any]:
+    require(principal, "read")
+    job = session.get(AnalysisJob, job_id)
+    if job is None or job.project_id != principal.project_id:
+        raise HTTPException(status_code=404, detail="找不到工作。")
+    return {"job": as_dict(job), "worker": "CELERY_NOT_CONNECTED" if job.status == "QUEUED" else "P2_LOCAL_WORKER", "research_result_available": job.status == "SUCCEEDED", "scientific_release": False}
+
+
+@app.get("/api/v1/analysis-jobs/{job_id}/research")
+def get_research_result(job_id: str, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> Any:
+    """Return only verified P2 output already persisted by the independent worker."""
+    require(principal, "read")
+    job = session.get(AnalysisJob, job_id)
+    if job is None or job.project_id != principal.project_id:
+        raise HTTPException(status_code=404, detail="找不到研究工作。")
+    if job.status != "SUCCEEDED" or not job.result_json:
+        return JSONResponse(status_code=202, content={
+            "job_id": job.id, "status": job.status, "research_result_available": False,
+            "scientific_release": False, "message": "研究工作尚未產生可驗證輸出。",
+        })
+    result = job.result_json
+    if result.get("origin") != "SYNTHETIC_ONLY" or result.get("scientific_release") is not False or result.get("prediction_release") is not False:
+        raise HTTPException(status_code=409, detail="研究輸出未符合合成資料 release lock。")
+    metrics = result.get("metrics", [])
+    labels = [f"{row.get('cohort')} · {row.get('partition')} · {row.get('tier')}" for row in metrics if row.get("brier") is not None]
+    brier_values = [row.get("brier") for row in metrics if row.get("brier") is not None]
+    customdata = [[row.get("n"), row.get("events"), row.get("auc"), row.get("origin")] for row in metrics if row.get("brier") is not None]
+    figure = go.Figure()
+    if labels:
+        figure.add_trace(go.Bar(
+            x=labels, y=brier_values, customdata=customdata,
+            hovertemplate="%{x}<br>Brier=%{y:.4f}<br>n=%{customdata[0]} · events=%{customdata[1]}<br>AUC=%{customdata[2]:.4f}<extra></extra>",
+            name="Brier score",
+        ))
+    figure.update_layout(
+        template="plotly_white", title="合成驗證模型比較｜Brier score",
+        xaxis_title="cohort · partition · tier", yaxis_title="Brier score（越低越好）",
+        margin=dict(l=48, r=24, t=56, b=110), showlegend=False,
+    )
+    return {
+        "job_id": job.id, "status": job.status, "origin": result.get("origin"),
+        "scientific_release": result.get("scientific_release"), "prediction_release": result.get("prediction_release"),
+        "engine_entrypoint": result.get("engine_entrypoint"), "artifact_root": result.get("artifact_root"),
+        "report": result.get("report", {}), "model_cards": result.get("model_cards", []),
+        "metrics": metrics, "verification": result.get("verification", {}),
+        "figure": figure.to_plotly_json(), "source": "verified research output / metrics.csv",
+    }
+
+
+# Keep direct TestClient use deterministic as well as ASGI startup use.
+init_schema()
+

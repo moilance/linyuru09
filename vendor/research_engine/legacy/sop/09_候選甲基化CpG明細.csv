@@ -1,0 +1,1 @@
+﻿study_id,assay_batch,animal_id,specimen_id,method_id,region_id,assembly,contig,coordinate_convention,CpG_coordinate,strand,common_site_set_version,methylated_count,unmethylated_count,covered_count,conversion_control_id,PCR_bias_control_id,SNP_flag,source_id,raw_locator,measured_at,available_at,qc_status,reason

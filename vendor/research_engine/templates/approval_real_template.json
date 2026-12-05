@@ -1,0 +1,20 @@
+{
+  "rights_confirmed": false,
+  "ethics_confirmed": false,
+  "methods_confirmed": false,
+  "independent_labs_confirmed": false,
+  "thresholds_locked_before_analysis": false,
+  "field_event_definition_locked": false,
+  "split_confirmed": false,
+  "analysis_draft_authorized": false,
+  "field_labs_bridge_confirmed": false,
+  "input_manifest_sha256": "",
+  "reviewer": "",
+  "reviewed_at": "",
+  "trajectory_frozen_at": "",
+  "trajectory_model_sha256": "",
+  "bridge_evidence_id": "",
+  "bridge_reviewed_at": "",
+  "lab_development_approval_path": "",
+  "lab_validation_approval_path": ""
+}

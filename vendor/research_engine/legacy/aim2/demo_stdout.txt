@@ -1,0 +1,101 @@
+{
+  "risk_rows": 1080,
+  "feature_rows": 12960,
+  "matched_rows": 675,
+  "elapsed_seconds": 16.402481566999995,
+  "peak_rss_bytes": 216293376,
+  "coverage": [
+    {
+      "split": "development",
+      "scheduled": 648,
+      "verified": 622,
+      "events": 164,
+      "farms": 6,
+      "pond_cycles": 36,
+      "A": 562,
+      "B": 465,
+      "C": 405,
+      "abstain_A": 60,
+      "scheduled_input_A": 577,
+      "scheduled_input_B": 477,
+      "scheduled_input_C": 415,
+      "scheduled_abstain": 71
+    },
+    {
+      "split": "later_cycle",
+      "scheduled": 324,
+      "verified": 308,
+      "events": 68,
+      "farms": 6,
+      "pond_cycles": 18,
+      "A": 275,
+      "B": 231,
+      "C": 195,
+      "abstain_A": 33,
+      "scheduled_input_A": 286,
+      "scheduled_input_B": 242,
+      "scheduled_input_C": 202,
+      "scheduled_abstain": 38
+    },
+    {
+      "split": "new_farm",
+      "scheduled": 108,
+      "verified": 104,
+      "events": 28,
+      "farms": 2,
+      "pond_cycles": 6,
+      "A": 93,
+      "B": 81,
+      "C": 75,
+      "abstain_A": 11,
+      "scheduled_input_A": 96,
+      "scheduled_input_B": 84,
+      "scheduled_input_C": 78,
+      "scheduled_abstain": 12
+    }
+  ],
+  "paired_deltas": [
+    {
+      "split": "later_cycle",
+      "contrast": "B-A",
+      "n": 195,
+      "delta_brier": -0.017182559136755374,
+      "uncertainty": "NOT_ESTIMATED_SYNTHETIC_DEMO"
+    },
+    {
+      "split": "later_cycle",
+      "contrast": "C-B",
+      "n": 195,
+      "delta_brier": -0.0038907170711076546,
+      "uncertainty": "NOT_ESTIMATED_SYNTHETIC_DEMO"
+    },
+    {
+      "split": "later_cycle",
+      "contrast": "C-A",
+      "n": 195,
+      "delta_brier": -0.021073276207863027,
+      "uncertainty": "NOT_ESTIMATED_SYNTHETIC_DEMO"
+    },
+    {
+      "split": "new_farm",
+      "contrast": "B-A",
+      "n": 75,
+      "delta_brier": -0.03167470980238388,
+      "uncertainty": "NOT_ESTIMATED_SYNTHETIC_DEMO"
+    },
+    {
+      "split": "new_farm",
+      "contrast": "C-B",
+      "n": 75,
+      "delta_brier": -0.005722731582630652,
+      "uncertainty": "NOT_ESTIMATED_SYNTHETIC_DEMO"
+    },
+    {
+      "split": "new_farm",
+      "contrast": "C-A",
+      "n": 75,
+      "delta_brier": -0.037397441385014524,
+      "uncertainty": "NOT_ESTIMATED_SYNTHETIC_DEMO"
+    }
+  ]
+}

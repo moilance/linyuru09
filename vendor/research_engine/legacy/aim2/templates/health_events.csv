@@ -1,0 +1,1 @@
+﻿event_id,farm_id,pond_id,cycle_id,endpoint_version,event_cluster_id,onset_at,onset_lower,onset_upper,detected_at,resolved_at,adjudicated_at,event_status,verified,evidence_source_id,diagnosis_status,intervention_id,evaluator_id

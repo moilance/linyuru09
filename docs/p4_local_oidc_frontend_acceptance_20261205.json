@@ -1,0 +1,27 @@
+{
+  "status": "PASS",
+  "scope": "LOCAL_ONLY_NOT_CLOUD_ACCEPTANCE",
+  "frontend_url": "http://127.0.0.1:5173/",
+  "issuer": "http://127.0.0.1:8080/realms/aqua-local",
+  "audience": "aqua-research-api",
+  "flow": "Authorization Code + PKCE (S256)",
+  "tests": {
+    "login_redirect_to_local_oidc": "PASS",
+    "pkce_callback_returned_to_frontend": "PASS",
+    "bearer_api_dashboard_request": "PASS",
+    "frontend_identity_claim_display": "PASS",
+    "logout_clears_session_and_returns_to_login": "PASS",
+    "scientific_release_lock_visible": "PASS"
+  },
+  "observed_identity": {
+    "role": "importer",
+    "project_id": "SYNTHETIC-PROJECT",
+    "farm_id": "SYN-FARM-01"
+  },
+  "release_state": {
+    "synthetic_only": true,
+    "scientific_release_locked": true,
+    "prediction_release_locked": true
+  },
+  "generated_at": "2026-12-05T15:31:00+08:00"
+}

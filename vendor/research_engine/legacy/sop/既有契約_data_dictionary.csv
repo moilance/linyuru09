@@ -1,0 +1,52 @@
+﻿table,field,definition_zh_TW,required_rule,scope
+tanks,tank_id,獨立缸次唯一識別，跨批次不可重用,依契約，條件式可空欄需保留列與理由,核心程式讀取
+tanks,batch,獨立時間／馴養區組,依契約，條件式可空欄需保留列與理由,核心程式讀取
+tanks,water_loop,實際獨立暴露水迴路 ID；共享時停止缸級推論,依契約，條件式可空欄需保留列與理由,核心程式讀取
+tanks,group,分派 C/A/R/S，不由結果決定,依契約，條件式可空欄需保留列與理由,核心程式讀取
+tanks,exposure_start,暴露開始實際時間，含時區,依契約，條件式可空欄需保留列與理由,核心程式讀取
+tanks,exposure_end,末次暴露結束實際時間，含時區,依契約，條件式可空欄需保留列與理由,核心程式讀取
+tanks,recovery_at,實測恢復並達事前穩定條件的起點，含時區；C 為匹配模擬起點,依契約，條件式可空欄需保留列與理由,核心程式讀取
+tanks,initial_n,初始放養整數,依契約，條件式可空欄需保留列與理由,核心程式讀取
+tanks,randomization_id,實際隨機化／區組分派紀錄識別,依契約，條件式可空欄需保留列與理由,核心程式讀取
+samples,animal_id,計畫採樣槽及個體的唯一識別，破壞性採樣不可重用,依契約，條件式可空欄需保留列與理由,核心程式讀取
+samples,tank_id,獨立缸次唯一識別，跨批次不可重用,依契約，條件式可空欄需保留列與理由,核心程式讀取
+samples,time,T0/E48/R6/R24/R72,依契約，條件式可空欄需保留列與理由,核心程式讀取
+samples,status,collected/not_collected/dead_before_sampling/technical_failure；已採檢測失效用 collected＋assay fail,依契約，條件式可空欄需保留列與理由,核心程式讀取
+samples,missing_reason,未採樣理由；collected 時留空,依契約，條件式可空欄需保留列與理由,核心程式讀取
+samples,collected_at,真實採樣含時區；未採時空白,依契約，條件式可空欄需保留列與理由,核心程式讀取
+samples,molt_stage,蛻殼期，使用鎖定詞彙,依契約，條件式可空欄需保留列與理由,核心程式讀取
+samples,body_mass_g,體重 g，正值；未採可空,依契約，條件式可空欄需保留列與理由,核心程式讀取
+observations,animal_id,計畫採樣槽及個體的唯一識別，破壞性採樣不可重用,依契約，條件式可空欄需保留列與理由,核心程式讀取
+observations,specimen_id,樣本／檢體唯一識別；同一樣本不得跨個體組織,依契約，條件式可空欄需保留列與理由,核心程式讀取
+observations,tissue,目前核心 hemocytes 或 hemolymph,依契約，條件式可空欄需保留列與理由,核心程式讀取
+observations,feature,鎖定的分析指標，見 feature_catalog,依契約，條件式可空欄需保留列與理由,核心程式讀取
+observations,rep,技術重複序號，非生物重複,依契約，條件式可空欄需保留列與理由,核心程式讀取
+observations,a,依 feature 定義：陽性／修飾訊號／校正數值等,依契約，條件式可空欄需保留列與理由,核心程式讀取
+observations,b,依 feature 定義：合格分母／參考訊號；純量=1,依契約，條件式可空欄需保留列與理由,核心程式讀取
+observations,unit,固定量綱；不同單位不靜默換算,依契約，條件式可空欄需保留列與理由,核心程式讀取
+observations,method_id,經 PI 確認的 SOP 及方法版本 ID；DEMO 不得用於真實,依契約，條件式可空欄需保留列與理由,核心程式讀取
+observations,assay_batch,儀器／實驗檢測批次,依契約，條件式可空欄需保留列與理由,核心程式讀取
+observations,source_id,sources.csv 外鍵,依契約，條件式可空欄需保留列與理由,核心程式讀取
+observations,raw_locator,原始檔列／gate／lane／ROI／其他精確讀值位置,依契約，條件式可空欄需保留列與理由,核心程式讀取
+observations,measured_at,量測日期時間，含時區；pass 時必填,依契約，條件式可空欄需保留列與理由,核心程式讀取
+observations,available_at,結果實際可取得時間，含時區；pass 時必填,依契約，條件式可空欄需保留列與理由,核心程式讀取
+observations,qc,pass/fail/missing；先人工審查,依契約，條件式可空欄需保留列與理由,核心程式讀取
+observations,reason,QC fail/missing 理由；pass 空白,依契約，條件式可空欄需保留列與理由,核心程式讀取
+water,tank_id,獨立缸次唯一識別，跨批次不可重用,依契約，條件式可空欄需保留列與理由,核心程式讀取
+water,time,T0/E48/R6/R24/R72,依契約，條件式可空欄需保留列與理由,核心程式讀取
+water,water_osm,同期水體滲透壓 mOsm/kg，不是鹽度,依契約，條件式可空欄需保留列與理由,核心程式讀取
+water,unit,固定量綱；不同單位不靜默換算,依契約，條件式可空欄需保留列與理由,核心程式讀取
+water,sampled_at,水體採樣實際含時區時間,依契約，條件式可空欄需保留列與理由,核心程式讀取
+water,source_id,sources.csv 外鍵,依契約，條件式可空欄需保留列與理由,核心程式讀取
+water,qc,pass/fail/missing；先人工審查,依契約，條件式可空欄需保留列與理由,核心程式讀取
+water,reason,QC fail/missing 理由；pass 空白,依契約，條件式可空欄需保留列與理由,核心程式讀取
+disposition,tank_id,獨立缸次唯一識別，跨批次不可重用,依契約，條件式可空欄需保留列與理由,核心程式讀取
+disposition,time,T0/E48/R6/R24/R72,依契約，條件式可空欄需保留列與理由,核心程式讀取
+disposition,dead_interval,前一紀錄後死亡整數,依契約，條件式可空欄需保留列與理由,核心程式讀取
+disposition,removed_interval,前一紀錄後移除整數（包括破壞性取樣）,依契約，條件式可空欄需保留列與理由,核心程式讀取
+disposition,remaining_n,本區間死亡與移除後剩餘整數,依契約，條件式可空欄需保留列與理由,核心程式讀取
+disposition,source_id,sources.csv 外鍵,依契約，條件式可空欄需保留列與理由,核心程式讀取
+sources,source_id,sources.csv 外鍵,依契約，條件式可空欄需保留列與理由,核心程式讀取
+sources,relative_path,資料目錄內來源檔相對路徑,依契約，條件式可空欄需保留列與理由,核心程式讀取
+sources,sha256,來源檔 SHA-256；檢查變動不是驗證真偽,依契約，條件式可空欄需保留列與理由,核心程式讀取
+sources,kind,來源種類；合成 generator note 不得用於真實,依契約，條件式可空欄需保留列與理由,核心程式讀取

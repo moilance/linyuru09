@@ -1,0 +1,52 @@
+"""Database outbox and broker dispatch for analysis jobs."""
+
+from __future__ import annotations
+
+from datetime import timedelta
+from typing import Any
+
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .p1.db import AnalysisJob, JobOutbox, new_id, now_iso
+from .p3_celery import celery_available, dispatch_task
+
+
+def _after(seconds: int) -> str:
+    from datetime import datetime, timezone
+
+    return (datetime.now(timezone.utc) + timedelta(seconds=seconds)).isoformat()
+
+
+def enqueue_job(session: Session, job: AnalysisJob) -> JobOutbox:
+    outbox = JobOutbox(
+        id=new_id("outbox"), job_id=job.id, task_name="aqua_research.execute_analysis_job",
+        status="PENDING", attempts=0, next_attempt_at=now_iso(), created_at=now_iso(),
+    )
+    session.add(outbox)
+    return outbox
+
+
+def dispatch_pending_once(session: Session, *, limit: int = 20) -> dict[str, Any]:
+    rows = list(session.scalars(
+        select(JobOutbox).where(JobOutbox.status == "PENDING").order_by(JobOutbox.created_at).limit(limit)
+    ))
+    summary = {"inspected": len(rows), "dispatched": 0, "pending": 0, "failed_attempts": 0, "celery_available": celery_available()}
+    for outbox in rows:
+        outbox.attempts += 1
+        try:
+            if not celery_available():
+                raise RuntimeError("Celery 套件或 broker 尚未可用。")
+            dispatch_task(outbox.job_id, task_id=outbox.id)
+            outbox.status = "DISPATCHED"
+            outbox.dispatched_at = now_iso()
+            outbox.last_error = None
+            summary["dispatched"] += 1
+        except Exception as exc:
+            outbox.status = "PENDING"
+            outbox.last_error = str(exc)[:2000]
+            outbox.next_attempt_at = _after(min(300, 2 ** min(outbox.attempts, 8)))
+            summary["pending"] += 1
+            summary["failed_attempts"] += 1
+        session.commit()
+    return summary

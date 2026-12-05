@@ -1,0 +1,1 @@
+﻿record_id,farm_id,pond_id,cycle_id,event_cluster_id,observed_at,recorded_at,available_at,farmer_observation,management_action,management_reason,expected_result,actual_result,result_at,source_id,authorization_id,qc,missing_reason

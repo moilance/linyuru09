@@ -1,0 +1,20 @@
+﻿feature,unit,type,technical_reps,planned_times,a_b_meaning,scope
+phago,cell/cell,count_ratio,1,T0;E48;R6;R24;R72,吞噬陽性事件數／相應合格細胞事件數；同一 gating universe,固定示範；真實方法、重複數、時點及允收範圍另審
+hemo_H1,cell/cell,subgroup,1,T0;E48;R6;R24;R72,吞噬陽性事件數／相應合格細胞事件數；同一 gating universe,固定示範；真實方法、重複數、時點及允收範圍另審
+hemo_H2,cell/cell,subgroup,1,T0;E48;R6;R24;R72,吞噬陽性事件數／相應合格細胞事件數；同一 gating universe,固定示範；真實方法、重複數、時點及允收範圍另審
+hemo_H3,cell/cell,subgroup,1,T0;E48;R6;R24;R72,吞噬陽性事件數／相應合格細胞事件數；同一 gating universe,固定示範；真實方法、重複數、時點及允收範圍另審
+hemo_H4,cell/cell,subgroup,1,T0;E48;R6;R24;R72,吞噬陽性事件數／相應合格細胞事件數；同一 gating universe,固定示範；真實方法、重複數、時點及允收範圍另審
+THC,cells/mL,scalar_positive,1,T0;E48;R6;R24;R72,已審核校正數值／1,固定示範；真實方法、重複數、時點及允收範圍另審
+PO,delta_A490/min/mg_protein,scalar_nonnegative,2,T0;E48;R6;R24;R72,已審核校正數值／1,固定示範；真實方法、重複數、時點及允收範圍另審
+ROS,relative_fluorescence,ratio_positive,2,T0;E48;R6;R24;R72,背景校正樣本訊號／匹配參考訊號,固定示範；真實方法、重複數、時點及允收範圍另審
+osm_hemolymph,mOsm/kg,scalar_positive,1,T0;E48;R6;R24;R72,已審核校正數值／1,固定示範；真實方法、重複數、時點及允收範圍另審
+H3K4me3,mark/total_H3,ratio_positive,2,E48;R24,背景校正 mark 訊號／total H3；跨批橋接先審核,固定示範；真實方法、重複數、時點及允收範圍另審
+H3K27me3,mark/total_H3,ratio_positive,2,E48;R24,背景校正 mark 訊號／total H3；跨批橋接先審核,固定示範；真實方法、重複數、時點及允收範圍另審
+H3K27ac,mark/total_H3,ratio_positive,2,E48;R24,背景校正 mark 訊號／total H3；跨批橋接先審核,固定示範；真實方法、重複數、時點及允收範圍另審
+H3K9me3,mark/total_H3,ratio_positive,2,E48;R24,背景校正 mark 訊號／total H3；跨批橋接先審核,固定示範；真實方法、重複數、時點及允收範圍另審
+MNase_0,intact_DNA/total_DNA,ratio_fraction,1,E48;R24,完整 DNA 訊號／總 DNA 訊號；消化時點由 feature 後綴表示,固定示範；真實方法、重複數、時點及允收範圍另審
+MNase_5,intact_DNA/total_DNA,ratio_fraction,1,E48;R24,完整 DNA 訊號／總 DNA 訊號；消化時點由 feature 後綴表示,固定示範；真實方法、重複數、時點及允收範圍另審
+MNase_10,intact_DNA/total_DNA,ratio_fraction,1,E48;R24,完整 DNA 訊號／總 DNA 訊號；消化時點由 feature 後綴表示,固定示範；真實方法、重複數、時點及允收範圍另審
+MNase_20,intact_DNA/total_DNA,ratio_fraction,1,E48;R24,完整 DNA 訊號／總 DNA 訊號；消化時點由 feature 後綴表示,固定示範；真實方法、重複數、時點及允收範圍另審
+MNase_30,intact_DNA/total_DNA,ratio_fraction,1,E48;R24,完整 DNA 訊號／總 DNA 訊號；消化時點由 feature 後綴表示,固定示範；真實方法、重複數、時點及允收範圍另審
+meth_region_demo,methylated/covered,count_ratio,1,E48;R24,預指定區域 methylated counts／covered counts；須另記 assembly/coordinates,固定示範；真實方法、重複數、時點及允收範圍另審

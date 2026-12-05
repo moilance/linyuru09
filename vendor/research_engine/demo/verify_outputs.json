@@ -1,0 +1,8 @@
+{
+  "checked_output_files": 24,
+  "prediction_rows": 3351,
+  "rows_from_models_using_trajectory": 1090,
+  "max_absolute_probability_reconstruction_error": 2.0539125955565396e-15,
+  "database_integrity": "ok",
+  "scientific_release": false
+}

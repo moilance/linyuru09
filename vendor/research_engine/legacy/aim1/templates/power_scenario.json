@@ -1,0 +1,14 @@
+{
+  "blocks": 3,
+  "n": 3,
+  "k": 2,
+  "nsim": 1000,
+  "delta_pp": -10,
+  "tank_sd": 0.25,
+  "animal_sd": 0.25,
+  "ar_sd": 0.2,
+  "rho": 0.6,
+  "block_sd": 0.12,
+  "loss_prob": 0.01,
+  "seed": 20261204
+}

@@ -1,0 +1,32 @@
+{
+  "protocol": "LINKED_V1",
+  "origin": "SYNTHETIC_ONLY",
+  "baseline_hours": 6,
+  "exposure_hours": 48,
+  "stabilization_hours": 2,
+  "baseline_sd_max": 0.25,
+  "baseline_diff_max": 1.0,
+  "peak_tol": 0.6,
+  "auc_tol": 4.0,
+  "curve_rmse_tol": 0.4,
+  "recovery_tol": 0.5,
+  "deviation_detect": 0.5,
+  "lab_validation_rmse_pp": 8.0,
+  "lab_validation_max_abs_pp": 12.0,
+  "max_feature_age_h": {
+    "do_min": 24,
+    "temperature_range": 24,
+    "rain24": 24,
+    "feed_ratio": 24,
+    "age_days": 24,
+    "phago": 72,
+    "osm": 72,
+    "marker_log2": 72
+  },
+  "min_feature_release_level": "L3",
+  "bootstrap_min_groups": 8,
+  "synthetic_warning_threshold": 0.3,
+  "trajectory_frozen_at": "2027-01-01T00:00:00+08:00",
+  "method_status": "synthetic_example_only",
+  "seed": 20261204
+}

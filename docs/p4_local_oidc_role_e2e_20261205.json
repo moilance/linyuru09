@@ -1,0 +1,37 @@
+{
+  "status": "PASS",
+  "scope": "LOCAL_ONLY_NOT_CLOUD_ACCEPTANCE",
+  "test_command": "npm run test:e2e",
+  "runner": "Playwright + installed Chrome",
+  "tests": {
+    "viewer": "PASS",
+    "importer": "PASS",
+    "analyst": "PASS",
+    "pi": "PASS",
+    "qc_reviewer": "PASS",
+    "system_admin": "PASS",
+    "total": "6 passed"
+  },
+  "assertions": [
+    "OIDC login and callback completed for each role",
+    "role card displays backend-aligned capability count",
+    "viewer/analyst/pi file intake is disabled",
+    "importer file intake is enabled",
+    "read-only roles still see dashboard/research navigation",
+    "logout returns to local OIDC login screen",
+    "viewer import preflight returns API 403",
+    "analyst IoT write returns API 403",
+    "other project import detail returns API 404",
+    "SYNTHETIC_ONLY and scientific release lock remain visible"
+  ],
+  "roles": {
+    "viewer": ["read"],
+    "importer": ["read", "import"],
+    "analyst": ["read", "jobs"],
+    "pi": ["read", "qc", "jobs", "freeze"],
+    "qc_reviewer": ["read", "import", "qc"],
+    "system_admin": ["read", "import", "qc", "jobs", "freeze"]
+  },
+  "backend_pytest": "27 passed",
+  "generated_at": "2026-12-05T15:45:00+08:00"
+}

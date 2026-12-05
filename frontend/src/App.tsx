@@ -1,0 +1,119 @@
+import { useEffect, useMemo, useState } from 'react'
+import Plot from 'react-plotly.js'
+import { api } from './api'
+import { AuthProvider, AuthScreen, useAuth, type AuthUser } from './auth'
+import { CAPABILITY_LABELS, capabilitiesForRole, hasCapability, type Capability } from './permissions'
+
+type Dashboard = {
+  counts: { observations_total: number; observations_qc_pass: number }
+  imports: Array<{ id: string; filename?: string; status: string; created_at: string; qc_summary_json?: Record<string, number> }>
+  kpi_state: string
+  scientific_notice: string
+}
+
+type FigurePayload = { figure: any; points: number; variable_code: string; no_data_is_not_zero: boolean }
+type ImportResponse = { import: { id: string; status: string }; preflight?: { status: string }; counts?: Record<string, number>; source_provenance?: { sha256: string } }
+type ResearchJob = { id: string; status: string; job_type: string; created_at: string; claimed_at?: string | null; heartbeat_at?: string | null; result_json?: Record<string, unknown> | null }
+type ModelCard = { cohort: string; tier: string; model_type?: string; train_n?: number; selected_C?: number; feature_count?: number; features?: string[]; data_origin?: string }
+type ResearchMetric = { cohort: string; partition: string; tier: string; n?: number; events?: number; brier?: number; auc?: number; ap?: number; log_loss?: number; origin?: string }
+type ResearchResult = { job_id: string; status: string; origin: string; scientific_release: boolean; prediction_release: boolean; engine_entrypoint: string; artifact_root: string; report: Record<string, unknown>; model_cards: ModelCard[]; metrics: ResearchMetric[]; verification: Record<string, unknown>; figure: any; source: string }
+
+const nav = ['總覽', '資料收件', '品質管理', '時間序列', '研究工作']
+const navCapability: Record<string, Capability | undefined> = { '資料收件': 'read', '品質管理': 'read', '時間序列': 'read', '研究工作': 'read' }
+const formatNumber = (value: unknown, digits = 2) => typeof value === 'number' ? value.toFixed(digits) : '—'
+const formatDate = (value?: string | null) => value ? new Date(value).toLocaleString('zh-TW') : '—'
+
+function ResearchWorkspace({ jobs, research, loading, onRefresh }: { jobs: ResearchJob[]; research: ResearchResult | null; loading: boolean; onRefresh: () => void }) {
+  const latestJob = jobs[0]
+  const verified = research?.status === 'SUCCEEDED'
+  const report = research?.report ?? {}
+  const verification = research?.verification ?? {}
+  const metrics = research?.metrics ?? []
+
+  return (
+    <div className="research-workspace" data-enter>
+      <section className="research-hero"><div><div className="kicker">P2 / VERIFIED RESEARCH OUTPUT</div><h2>研究輸出，回到每一個可驗證的來源。</h2><p>這裡只呈現背景 worker 已完成、且通過原科研工作包 verifier 的輸出。合成資料可以驗證工程鏈，但不能直接變成正式模型或養殖警示。</p></div><div className={`release-seal ${verified ? 'is-verified' : 'is-pending'}`}><span>RELEASE STATE</span><strong>{research?.scientific_release ? 'RELEASED' : 'LOCKED'}</strong><small>{research?.origin ?? '等待合成研究工作'}</small></div></section>
+
+      <section className="research-status-grid" aria-label="研究工作狀態"><article className="panel research-status-panel"><div className="panel-head"><div><div className="panel-kicker">JOB CONTROL</div><h3>背景工作狀態</h3></div><button className="button-outline" onClick={onRefresh} disabled={loading}>{loading ? '讀取中…' : '重新整理'}</button></div>{latestJob ? <div className="job-detail"><div className="job-line"><span>最新工作</span><strong>{latestJob.id}</strong><span className={`state-chip state-${latestJob.status.toLowerCase()}`}>{latestJob.status}</span></div><div className="job-meta"><span>類型 <b>{latestJob.job_type}</b></span><span>建立 <b>{formatDate(latestJob.created_at)}</b></span><span>claim <b>{formatDate(latestJob.claimed_at)}</b></span></div></div> : <div className="empty research-empty">尚無分析工作。先從已凍結 snapshot 建立 job，再由獨立 worker 執行。</div>}</article><article className="panel verification-panel"><div className="panel-kicker">VERIFIER STATE</div><h3>{verified ? '輸出驗證已完成' : '等待可驗證輸出'}</h3><div className="verification-list"><div><span>DATABASE</span><strong>{String(verification.database_integrity ?? '—')}</strong></div><div><span>RECONSTRUCTION ERROR</span><strong>{typeof verification.max_absolute_probability_reconstruction_error === 'number' ? verification.max_absolute_probability_reconstruction_error.toExponential(2) : '—'}</strong></div><div><span>CHECKED FILES</span><strong>{String(verification.checked_output_files ?? '—')}</strong></div></div></article></section>
+
+      {verified && research ? <><section className="research-result-grid"><article className="panel research-chart-panel"><div className="panel-head"><div><div className="panel-kicker">ACTUAL OUTPUT / PLOTLY</div><h3>模型比較驗證圖</h3></div><span className="source-badge">{research.source}</span></div><div className="research-chart-wrap"><Plot data={research.figure.data} layout={{ ...research.figure.layout, autosize: true, height: 370, paper_bgcolor: 'transparent', plot_bgcolor: 'transparent', font: { color: '#9fb8b2', size: 10 } }} config={{ responsive: true, displaylogo: false }} useResizeHandler style={{ width: '100%', height: '100%' }} /></div><div className="chart-foot"><span><i className="legend-line" /> Brier score from metrics.csv</span><span>{metrics.length} verified metric rows</span></div></article><article className="panel research-summary-panel"><div className="panel-kicker">RESEARCH REPORT</div><h3>輸出摘要</h3><div className="summary-grid"><div><span>trajectory status</span><strong>{String(report.trajectory_status ?? '—')}</strong></div><div><span>field windows</span><strong>{String(report.field_windows ?? '—')}</strong></div><div><span>trajectory eligible</span><strong>{String(report.trajectory_eligible ?? '—')}</strong></div><div><span>model comparisons</span><strong>{String(report.model_comparisons ?? '—')}</strong></div><div><span>lab validation tanks</span><strong>{String(report.lab_validation_tanks ?? '—')}</strong></div><div><span>worker elapsed</span><strong>{formatNumber(report.elapsed_seconds, 1)} s</strong></div></div><div className="lock-note">{research.artifact_root} · {research.engine_entrypoint}<br />結果來源：已驗證的受控研究輸出；未開放科研或預測釋出。</div></article></section><section className="model-output-grid"><article className="panel model-card-panel"><div className="panel-head"><div><div className="panel-kicker">MODEL CARDS</div><h3>模型卡摘要</h3></div><span className="source-badge">{research.model_cards.length} cards</span></div><div className="model-card-list">{research.model_cards.map((card) => <div className="model-card" key={`${card.cohort}-${card.tier}`}><div className="model-card-top"><strong>{card.cohort}</strong><span>{card.tier}</span></div><div className="model-card-meta"><span>train n <b>{card.train_n ?? '—'}</b></span><span>C <b>{card.selected_C ?? '—'}</b></span><span>features <b>{card.feature_count ?? '—'}</b></span></div><small>{card.model_type ?? 'model type unavailable'} · {card.data_origin ?? research.origin}</small><div className="feature-strip">{(card.features ?? []).slice(0, 5).map((feature) => <span key={feature}>{feature}</span>)}{(card.features?.length ?? 0) > 5 && <span>+{(card.features?.length ?? 0) - 5}</span>}</div></div>)}</div></article><article className="panel metric-table-panel"><div className="panel-head"><div><div className="panel-kicker">METRICS / VERIFIED ROWS</div><h3>驗證指標</h3></div><span className="source-badge">synthetic only</span></div><div className="metric-table-wrap"><table><thead><tr><th>cohort</th><th>partition</th><th>Brier</th><th>AUC</th></tr></thead><tbody>{metrics.slice(0, 10).map((metric) => <tr key={`${metric.cohort}-${metric.partition}-${metric.tier}`}><td>{metric.cohort}<small>{metric.tier}</small></td><td>{metric.partition}</td><td>{formatNumber(metric.brier, 4)}</td><td>{formatNumber(metric.auc, 4)}</td></tr>)}</tbody></table></div><div className="table-note">顯示前 10 筆 API 回傳指標；完整 rows 已保留於研究 job result。</div></article></section></> : <section className="panel research-empty-panel"><div className="empty-visual"><span>◎</span><div><h3>尚無已驗證研究輸出</h3><p>{latestJob ? `目前最新工作為 ${latestJob.status}；完成後重新整理即可讀取 model card 與 Plotly 結果。` : '建立 analysis job 並執行 P2 worker 後，這裡會顯示實際輸出。'}</p></div></div></section>}
+    </div>
+  )
+}
+
+function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () => Promise<void> }) {
+  const roleCapabilities = capabilitiesForRole(user.role)
+  const can = (capability: Capability) => hasCapability(user.role, capability)
+  const [active, setActive] = useState('總覽')
+  const [dashboard, setDashboard] = useState<Dashboard | null>(null)
+  const [figure, setFigure] = useState<FigurePayload | null>(null)
+  const [variable, setVariable] = useState('salinity')
+  const [file, setFile] = useState<File | null>(null)
+  const [preflight, setPreflight] = useState<ImportResponse | null>(null)
+  const [jobs, setJobs] = useState<ResearchJob[]>([])
+  const [research, setResearch] = useState<ResearchResult | null>(null)
+  const [researchLoading, setResearchLoading] = useState(false)
+  const [message, setMessage] = useState('')
+  const [busy, setBusy] = useState(false)
+
+  const refresh = async () => {
+    setResearchLoading(true)
+    try {
+      const [nextDashboard, nextFigure, nextJobs] = await Promise.all([api<Dashboard>('/api/v1/dashboard'), api<FigurePayload>(`/api/v1/observations/series?variable_code=${encodeURIComponent(variable)}&farm_id=SYN-FARM-01`), api<ResearchJob[]>('/api/v1/analysis-jobs')])
+      setDashboard(nextDashboard)
+      setFigure(nextFigure)
+      setJobs(nextJobs)
+      const latestSucceeded = nextJobs.find((job) => job.status === 'SUCCEEDED')
+      setResearch(latestSucceeded ? await api<ResearchResult>(`/api/v1/analysis-jobs/${latestSucceeded.id}/research`) : null)
+    } finally {
+      setResearchLoading(false)
+    }
+  }
+
+  useEffect(() => { refresh().catch((error: Error) => setMessage(error.message)) }, [variable])
+
+  const submitImport = async () => {
+    if (!can('import')) { setMessage(`角色 ${user.role} 沒有資料收件權限。`); return }
+    if (!file) return
+    setBusy(true); setMessage('')
+    try {
+      const form = new FormData()
+      form.append('file', file); form.append('purpose', 'monitoring'); form.append('project_id', 'SYNTHETIC-PROJECT'); form.append('farm_id', 'SYN-FARM-01'); form.append('pond_id', 'SYN-POND-01'); form.append('cycle_id', 'SYN-CYCLE-01')
+      const checked = await api<ImportResponse>('/api/v1/imports/preflight', { method: 'POST', body: form })
+      setPreflight(checked); setMessage(`Preflight 完成：${checked.import.id}`)
+    } catch (error) { setMessage((error as Error).message) } finally { setBusy(false) }
+  }
+
+  const confirmImport = async () => {
+    if (!can('import')) { setMessage(`角色 ${user.role} 沒有資料提交權限。`); return }
+    if (!preflight) return
+    setBusy(true)
+    try {
+      const result = await api<ImportResponse>(`/api/v1/imports/${preflight.import.id}/submit`, { method: 'POST', body: JSON.stringify({ acknowledge_preview: true }), headers: { 'Content-Type': 'application/json' } })
+      setMessage(`已提交收件：${result.import.status}；原始檔案仍以 SHA-256 追溯。`); setPreflight(result); await refresh()
+    } catch (error) { setMessage((error as Error).message) } finally { setBusy(false) }
+  }
+
+  const sendSyntheticIoT = async () => {
+    if (!can('import')) { setMessage(`角色 ${user.role} 沒有 IoT 收件權限。`); return }
+    setBusy(true)
+    try {
+      const result = await api<{ status: string; counts: Record<string, number> }>('/api/v1/iot/events', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device-Token': 'synthetic-token' }, body: JSON.stringify({ schema_version: '0.1-proposed', device_id: 'SYN-DEVICE-001', event_id: `UI-${Date.now()}`, sequence_no: Date.now(), observed_at: new Date().toISOString(), measurements: [{ channel_id: 'SYN-SAL', variable_code: 'salinity', value: 20, unit: 'g/kg' }, { channel_id: 'SYN-DO', variable_code: 'do', value: 5.3, unit: 'mg/L' }], firmware_version: 'SYNTHETIC_ONLY' }) })
+      setMessage(`IoT 已持久化後回應：${result.status}`); await refresh()
+    } catch (error) { setMessage((error as Error).message) } finally { setBusy(false) }
+  }
+
+  const statusLabel = useMemo(() => dashboard ? `${dashboard.counts.observations_qc_pass} 筆合格觀測` : '連線檢查中', [dashboard])
+
+  return <main className="shell"><aside className="rail"><div className="brand-mark">AQ<span>·</span>LAB</div><div className="brand-caption">RESEARCH INTAKE<br />P2 OUTPUT CONSOLE</div><nav aria-label="主選單">{nav.map((item, index) => { const required = navCapability[item]; const allowed = !required || can(required); return <button className={`${active === item ? 'nav-item active' : 'nav-item'} ${allowed ? '' : 'is-locked'}`} key={item} onClick={() => setActive(item)} disabled={!allowed} aria-label={`${item}${allowed ? '' : '（權限鎖定）'}`}><span>{String(index + 1).padStart(2, '0')}</span>{item}{!allowed && <small>LOCKED</small>}</button> })}</nav><div className="role-card" aria-label="角色權限"><div className="panel-kicker">AUTHORIZATION</div><strong>{user.role}</strong><div className="capability-list">{(['read', 'import', 'qc', 'jobs', 'freeze'] as Capability[]).map((capability) => <span className={can(capability) ? 'capability-chip allowed' : 'capability-chip'} key={capability}>{CAPABILITY_LABELS[capability]}</span>)}</div></div><div className="rail-foot"><span className="pulse" /> LOCAL / SYNTHETIC ONLY<br /><small>verified output · no release</small></div></aside><section className="workspace"><header className="topbar"><div><div className="eyebrow">NCHU · SUSTAINABLE AQUACULTURE</div><h1>{active}</h1></div><div className="header-status"><span className="status-dot" />{statusLabel}<span className="auth-identity">{user.role} · {user.projectId}</span><button className="icon-button" title="重新整理" onClick={() => refresh().catch((error: Error) => setMessage(error.message))}>↻</button><button className="logout-button" onClick={() => { void logout() }}>登出</button></div></header>{message && <div className="notice" role="status">{message}<button onClick={() => setMessage('')} aria-label="關閉訊息">×</button></div>}{active === '研究工作' ? <div className="content"><ResearchWorkspace jobs={jobs} research={research} loading={researchLoading} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} /></div> : <div className="content"><section className="hero-grid"><div className="hero-copy"><div className="kicker">P0 → P1 / DATA TRUST LAYER</div><h2>把每一筆水質<br /><em>變成可追溯證據。</em></h2><p>人工檔案與虛構設備共用同一份事件契約。先驗證來源、時間、單位與品質，再談研究分析。</p><div className="hero-actions"><button className="button-primary" title={can('import') ? '前往資料收件' : '目前角色沒有寫入權限，將以唯讀模式查看'} onClick={() => setActive('資料收件')}>{can('import') ? '開始收件' : '查看收件'} <span>↗</span></button><button className="button-quiet" title="查看目前可見品質狀態" onClick={() => setActive('品質管理')}>查看品質狀態</button></div></div><div className="hero-stamp"><div className="stamp-ring"><strong>P2</strong><span>OUTPUT<br />LOCKED</span></div><p>synthetic fixture<br />verified by API</p></div></section><section className="metric-row" aria-label="平台狀態"><div className="metric"><span>觀測總數</span><strong>{dashboard?.counts.observations_total ?? '—'}</strong><small>raw + normalized rows</small></div><div className="metric accent"><span>QC PASS</span><strong>{dashboard?.counts.observations_qc_pass ?? '—'}</strong><small>qualified for series</small></div><div className="metric"><span>研究釋出</span><strong>{research?.scientific_release ? 'OPEN' : 'LOCKED'}</strong><small>{research ? 'verified result · release policy' : 'no released model'}</small></div><div className="metric text-metric"><span>當前資料狀態</span><strong>{research ? '已驗證輸出' : '工程驗收'}</strong><small>scientific claims remain locked</small></div></section><section className="panel-grid"><article className="panel chart-panel"><div className="panel-head"><div><div className="panel-kicker">QUALIFIED SERIES / PLOTLY</div><h3>來源資料時間序列</h3></div><select value={variable} onChange={(event) => setVariable(event.target.value)} aria-label="選擇變項"><option value="salinity">鹽度 · g/kg</option><option value="do">溶氧 · mg/L</option><option value="temperature">水溫 · degC</option></select></div><div className="chart-wrap">{figure && <Plot data={figure.figure.data} layout={{ ...figure.figure.layout, autosize: true }} config={{ responsive: true, displaylogo: false }} useResizeHandler style={{ width: '100%', height: '100%' }} />}</div><div className="chart-foot"><span><i className="legend-line" /> QC PASS only</span><span>{figure?.points ?? 0} points · no gap smoothing</span></div></article><article className="panel intake-panel"><div className="panel-kicker">INGESTION CONTROL</div><h3>雙軌資料收件</h3><p className="muted">原始檔案與 IoT 事件會進同一層 normalized observations；每次回應前先完成持久化。</p>{!can('import') && <div className="permission-lock">角色 {user.role} 僅可查看資料；收件寫入由後端權限再次拒絕。</div>}<div className={`intake-block ${can('import') ? '' : 'is-locked'}`}><label htmlFor="file">CSV / XLSX</label><input id="file" type="file" accept=".csv,.xlsx" disabled={!can('import')} onChange={(event) => setFile(event.target.files?.[0] ?? null)} /><button className="button-secondary" disabled={!can('import') || !file || busy} onClick={submitImport}>{busy ? '處理中…' : '執行 Preflight'}</button>{preflight && <div className="preflight"><span className="check">✓</span><div><strong>{preflight.import.id}</strong><small>{preflight.preflight?.status ?? preflight.import.status}</small></div><button disabled={!can('import')} onClick={confirmImport}>確認提交</button></div>}</div><div className={`iot-block ${can('import') ? '' : 'is-locked'}`}><div><strong>虛構設備</strong><small>SYN-DEVICE-001 · token scoped</small></div><button className="button-outline" disabled={!can('import') || busy} onClick={sendSyntheticIoT}>送出 IoT 事件</button></div></article></section><section className="lower-grid"><article className="panel table-panel"><div className="panel-head"><div><div className="panel-kicker">RECENT BATCHES</div><h3>最近資料批次</h3></div><button className="text-button" onClick={() => setActive('資料收件')}>全部批次 →</button></div><div className="batch-list">{dashboard?.imports.length ? dashboard.imports.slice(0, 5).map((item) => <div className="batch-row" key={item.id}><span className="batch-icon">↳</span><div><strong>{item.filename ?? item.id}</strong><small>{item.id} · {new Date(item.created_at).toLocaleString('zh-TW')}</small></div><span className={`pill ${item.status.toLowerCase()}`}>{item.status}</span></div>) : <div className="empty">尚無收件批次。請上傳合成 CSV 或送出 IoT 事件。</div>}</div></article><article className="panel contract-panel"><div className="panel-kicker">CONTRACT CHECK</div><h3>共同資料契約</h3><div className="contract-list"><div><span>01</span><strong>observed_at</strong><small>ISO 8601 + timezone → UTC</small></div><div><span>02</span><strong>value / unit</strong><small>canonical unit · unknown rejects</small></div><div><span>03</span><strong>source_id</strong><small>artifact hash / device event</small></div><div><span>04</span><strong>qc_status</strong><small>PASS · REVIEW · REJECT</small></div></div><div className="lock-note">⌁ No fake KPI / no auto-control / no model release</div></article></section></div>}<footer className="footer"><span>智慧水產養殖科研與風險預測平台 · P2</span><span>原始研究引擎：唯讀保留於 vendor/research_engine · <a href="/api/docs" target="_blank" rel="noreferrer">OpenAPI ↗</a></span></footer></section></main>
+}
+
+function AuthenticatedApp() {
+  const { status: authStatus, user, error: authError, login, logout } = useAuth()
+  if (authStatus !== 'authenticated' || !user) return <AuthScreen status={authStatus} error={authError} onLogin={() => { void login() }} />
+  return <AuthenticatedWorkspace user={user} logout={logout} />
+}
+
+export default function App() {
+  return <AuthProvider><AuthenticatedApp /></AuthProvider>
+}

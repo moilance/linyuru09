@@ -1,0 +1,1 @@
+﻿study_id,tank_id,animal_id_if_host,specimen_id,time,matrix,method_id,instrument_id,assay_batch,rep,native_or_validated_dilution,dilution_factor,sample_volume_uL,raw_osmolality_mOsm_kg,corrected_osmolality_mOsm_kg,paired_water_record_id,collected_at,measured_at,available_at,source_id,raw_locator,qc_status,reason

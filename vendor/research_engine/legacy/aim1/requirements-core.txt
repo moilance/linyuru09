@@ -1,0 +1,9 @@
+# 候選核心 wheel 依賴；Apple Silicon 實機安裝成功才鎖定。
+numpy>=2.0,<3
+pandas>=2.2,<3
+scipy>=1.13,<2
+statsmodels>=0.14.4,<0.16
+matplotlib>=3.8,<4
+psutil>=6,<8
+pytest>=8,<10
+threadpoolctl>=3.5,<4

@@ -1,0 +1,123 @@
+"""Independent P2 worker for the preserved synthetic research engine."""
+
+from __future__ import annotations
+
+import argparse
+import json
+from pathlib import Path
+from typing import Any, Optional
+
+import pandas as pd
+from sqlalchemy import select
+from sqlalchemy.orm import Session
+
+from .p1.config import settings
+from .p1.db import AnalysisJob, SessionLocal, as_dict, get_session, init_schema, now_iso, set_session_context
+from .p1.research_adapter import run_allowlisted
+from .p3_runtime import finish_attempt, start_attempt
+
+
+def _claim(session: Session, job_id: Optional[str] = None, worker_id: str = "p2-local-worker") -> Optional[AnalysisJob]:
+    query = select(AnalysisJob).where(AnalysisJob.status == "QUEUED").order_by(AnalysisJob.created_at).limit(1)
+    if job_id:
+        query = select(AnalysisJob).where(AnalysisJob.id == job_id, AnalysisJob.status == "QUEUED")
+    job = session.scalar(query)
+    if job is None:
+        return None
+    job.status = "RUNNING"
+    job.claimed_at = now_iso()
+    job.heartbeat_at = now_iso()
+    session.commit()
+    start_attempt(session, job, worker_id)
+    return job
+
+
+def _fail(session: Session, job: AnalysisJob, message: str, *, output_root: Optional[Path] = None) -> dict[str, Any]:
+    job.status = "FAILED"
+    job.error_message = message[:4000]
+    job.result_json = {"origin": "SYNTHETIC_ONLY", "scientific_release": False, "prediction_release": False, "error": message, "artifact_root": str(output_root) if output_root else None}
+    job.heartbeat_at = now_iso()
+    finish_attempt(session, job.id, "FAILED", message)
+    session.commit()
+    return {"job": as_dict(job)}
+
+
+def run_job_once(session: Session, *, job_id: Optional[str] = None, output_root: Optional[Path] = None, worker_id: str = "p2-local-worker") -> dict[str, Any]:
+    if not settings.synthetic_mode:
+        raise RuntimeError("P2 synthetic worker 只允許在 SYNTHETIC_MODE=true 執行。")
+    job = _claim(session, job_id, worker_id)
+    if job is None:
+        return {"job": None, "status": "NO_QUEUED_JOB", "worker_id": worker_id}
+    parameters = job.parameters_json or {}
+    if parameters.get("engine_mode") not in {"demo", "synthetic_demo"}:
+        return _fail(session, job, "P2 worker 目前只允許 engine_mode=demo；未執行任意研究命令。")
+    root = Path(output_root or settings.research_output_dir).resolve()
+    run_dir = root / job.id
+    if run_dir.exists():
+        return _fail(session, job, "輸出目錄已存在；為保留證據不覆寫既有研究輸出。", output_root=run_dir)
+    run_dir.parent.mkdir(parents=True, exist_ok=True)
+    try:
+        process = run_allowlisted("demo", output_dir=str(run_dir))
+        if process.returncode != 0:
+            return _fail(session, job, f"研究引擎 demo 失敗：{process.stderr[-3000:]}", output_root=run_dir)
+        results_dir = run_dir / "results"
+        report_path = results_dir / "report.json"
+        if not report_path.is_file():
+            return _fail(session, job, "研究引擎完成但缺少 report.json。", output_root=run_dir)
+        verify = run_allowlisted("verify", output_dir=str(results_dir))
+        if verify.returncode != 0:
+            return _fail(session, job, f"verify_outputs.py 失敗：{verify.stderr[-3000:]}", output_root=run_dir)
+        report = json.loads(report_path.read_text(encoding="utf-8"))
+        verification = json.loads(verify.stdout)
+        model_cards_payload = json.loads((results_dir / "model_cards.json").read_text(encoding="utf-8"))
+        metrics_payload = json.loads(pd.read_csv(results_dir / "metrics.csv").to_json(orient="records"))
+        if report.get("origin") != "SYNTHETIC_ONLY" or report.get("scientific_release") is not False or report.get("prediction_release") is not False:
+            return _fail(session, job, "研究引擎輸出未保持 SYNTHETIC_ONLY／release=false，停止回寫。", output_root=run_dir)
+        model_cards = [
+            {
+                "cohort": card.get("cohort"),
+                "tier": card.get("tier"),
+                "model_type": card.get("model_type"),
+                "train_n": card.get("train_n"),
+                "selected_C": card.get("selected_C"),
+                "feature_count": len(card.get("features", [])),
+                "features": card.get("features", []),
+                "data_origin": card.get("data_origin"),
+                "input_manifest_sha256": card.get("input_manifest_sha256"),
+                "trajectory_model_sha256": card.get("trajectory_model_sha256"),
+            }
+            for card in model_cards_payload
+        ]
+        job.status = "SUCCEEDED"
+        job.heartbeat_at = now_iso()
+        job.result_json = {
+            "origin": "SYNTHETIC_ONLY", "scientific_release": False, "prediction_release": False,
+            "artifact_root": f"storage/p2_runs/{job.id}", "engine_entrypoint": "integrated.py demo",
+            "report": {key: report.get(key) for key in ("trajectory_status", "field_bridge_eligible", "lab_development_tanks", "lab_validation_tanks", "field_windows", "trajectory_eligible", "model_comparisons", "elapsed_seconds", "peak_rss_mib")},
+            "model_cards": model_cards,
+            "metrics": metrics_payload,
+            "verification": verification,
+        }
+        job.error_message = None
+        finish_attempt(session, job.id, "SUCCEEDED")
+        session.commit()
+        return {"job": as_dict(job), "stdout_tail": process.stdout[-1000:], "verification": verification}
+    except Exception as exc:
+        return _fail(session, job, f"P2 worker exception：{exc}", output_root=run_dir)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description="Run one queued synthetic research job in an independent process.")
+    parser.add_argument("--job-id")
+    parser.add_argument("--output-root")
+    args = parser.parse_args()
+    init_schema()
+    with SessionLocal() as session:
+        set_session_context(session, "*", worker=True)
+        result = run_job_once(session, job_id=args.job_id, output_root=Path(args.output_root) if args.output_root else None)
+    print(json.dumps(result, ensure_ascii=False, indent=2, default=str))
+    return 0 if result.get("job") is None or result["job"].get("status") == "SUCCEEDED" else 1
+
+
+if __name__ == "__main__":
+    raise SystemExit(main())
