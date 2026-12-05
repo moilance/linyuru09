@@ -39,3 +39,17 @@ clean runner 首次執行暴露出 P4 依賴清單不完整；已在 `requiremen
 ## 邊界與下一步
 
 本紀錄證明 workflow 的核心命令可在乾淨 Docker runner 啟動 Keycloak、API 與 Chromium；不等同 GitHub hosted runner 的成功 run。要完成真正 GitHub Actions 驗收，需先建立／連結 GitHub repository、提交目前工作樹，再從 Actions 以 `workflow_dispatch` 觸發並保存 run URL、job log 與 artifact。
+
+## GitHub Actions 實際 run
+
+本次 repository 授權完成後，已將平台推送至 `moilance/linyuru09` 的 `main`，並由 push 自動觸發正式 GitHub-hosted runner：
+
+- commit：`2209aae46e3973491164ee0f9d905dcca3b3dcfe`
+- workflow：`Role permission acceptance`
+- run：`47499388412`
+- conclusion：**success**
+- job：`role-permissions` **success**
+- 後端測試、前端 unit/build、Playwright Chromium、Keycloak discovery、OIDC API startup、六角色 E2E 與服務清理均成功
+- run URL：<https://github.com/moilance/linyuru09/actions/runs/47499388412>
+
+因此，本專案現在同時具備本機 Docker clean-runner parity 證據與一次實際 GitHub Actions 成功驗收；科研結果仍維持 `SYNTHETIC_ONLY`、不可發布。
