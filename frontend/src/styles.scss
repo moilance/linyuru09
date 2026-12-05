@@ -294,6 +294,18 @@ button:disabled { cursor: not-allowed; }
 .release-checks strong { color: var(--accent-strong); text-align: right; }
 .text-alert { color: var(--danger) !important; }
 
+.draft-actions-panel { grid-column: 1 / -1; padding: 24px 26px; }
+.draft-actions-panel .panel-head { padding: 0; }
+.review-state { display: grid; gap: 7px; margin-top: 18px; padding: 15px 16px; border: 1px solid #cfe4db; border-radius: var(--radius-sm); background: #f5fbf8; }
+.review-state strong { color: var(--ink-strong); font-size: 15px; }
+.review-state span, .review-state small { color: var(--muted-strong); font-size: 11px; line-height: 1.6; }
+.review-form { display: grid; gap: 8px; margin-top: 16px; }
+.review-form label { color: var(--muted-strong); font-size: 10px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+.review-form textarea { width: 100%; min-height: 74px; resize: vertical; border: 1px solid #cfe4db; border-radius: var(--radius-sm); padding: 11px 12px; color: var(--ink-strong); background: #fff; font: inherit; font-size: 12px; line-height: 1.6; }
+.review-buttons, .export-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.export-actions { padding-top: 15px; border-top: 1px solid var(--line); margin-top: 17px; }
+.export-actions .button-secondary, .export-actions .button-outline { min-width: 148px; }
+
 .role-card { margin-top: 28px; padding: 15px 13px; border: 1px solid #cfe4db; border-radius: var(--radius-md); background: rgba(255, 255, 255, .65); }
 .role-card > strong { display: block; color: var(--ink-strong); font-size: 13px; font-weight: 750; margin-top: 7px; }
 .capability-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; }
@@ -382,6 +394,9 @@ button:active { transform: translateY(1px); }
   .job-meta { display: grid; gap: 8px; }
   .research-chart-panel { min-height: 405px; }
   .research-chart-wrap { height: 300px; }
+  .draft-actions-panel { padding: 20px 18px; }
+  .review-buttons, .export-actions { display: grid; grid-template-columns: 1fr; }
+  .review-buttons button, .export-actions button { width: 100%; }
   .research-chart-panel .panel-head { display: block; }
   .source-badge { display: inline-block; margin-top: 12px; max-width: 100%; }
   .summary-grid { gap: 12px; }
