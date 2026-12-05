@@ -70,6 +70,10 @@ for (const fixture of fixtures) {
     await expect(page.getByRole('heading', { name: '運維驗收狀態' })).toBeVisible()
     await expect(page.locator('.operations-hero').getByText('SYNTHETIC_ONLY', { exact: true })).toBeVisible()
 
+    await page.getByRole('button', { name: '通知中心' }).click()
+    await expect(page.getByRole('heading', { name: '工作通知' })).toBeVisible()
+    await expect(page.locator('.notification-workspace')).toContainText(/database notification center|目前沒有通知|可供檢查的研究草稿/)
+
     await page.getByRole('button', { name: '登出' }).click()
     await expect(page.getByRole('button', { name: /使用本機 OIDC 登入/ })).toBeVisible()
   })
