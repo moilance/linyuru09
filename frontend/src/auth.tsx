@@ -289,6 +289,6 @@ export function useAuth(): AuthContextValue {
 }
 
 export function AuthScreen({ status, error, onLogin }: { status: AuthStatus; error: string; onLogin: () => void }) {
-  return <main className="auth-shell"><section className="auth-card"><div className="brand-mark">AQ<span>·</span>LAB</div><div className="kicker">LOCAL OIDC / PKCE</div><h1>先驗證身份，<br /><em>再進入研究資料。</em></h1><p>此環境使用本機 Keycloak 與 Authorization Code + PKCE。資料仍是合成驗收資料，科研結果維持不可發布。</p>{error && <div className="auth-error" role="alert">{error}</div>}<button className="button-primary auth-button" onClick={onLogin} disabled={status === 'loading'}>{status === 'loading' ? '連線檢查中…' : '使用本機 OIDC 登入 ↗'}</button><div className="auth-meta"><span>issuer</span><code>{issuer}</code><span>audience</span><code>{clientId}</code></div><div className="lock-note">SYNTHETIC_ONLY · scientific release locked</div></section></main>
+  return <main className="auth-shell"><section className="auth-card"><div className="brand-mark">AQ<span>·</span>LAB</div><div className="kicker">LOCAL OIDC / PKCE</div><h1>登入研究平台</h1><p>使用本機 Keycloak 與 Authorization Code + PKCE。此環境只提供合成驗收資料，科研結果維持不可發布。</p>{error && <div className="auth-error" role="alert">{error}</div>}<button className="button-primary auth-button" onClick={onLogin} disabled={status === 'loading'}>{status === 'loading' ? '連線檢查中…' : '使用本機 OIDC 登入 ↗'}</button><div className="auth-meta"><span>issuer</span><code>{issuer}</code><span>audience</span><code>{clientId}</code></div><div className="lock-note">SYNTHETIC_ONLY · scientific release locked</div></section></main>
 }
 

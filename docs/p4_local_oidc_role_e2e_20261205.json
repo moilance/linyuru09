@@ -2,15 +2,11 @@
   "status": "PASS",
   "scope": "LOCAL_ONLY_NOT_CLOUD_ACCEPTANCE",
   "test_command": "npm run test:e2e",
-  "runner": "Playwright + installed Chrome",
+  "runner": "Playwright + installed Chrome channel",
   "tests": {
-    "viewer": "PASS",
-    "importer": "PASS",
-    "analyst": "PASS",
-    "pi": "PASS",
-    "qc_reviewer": "PASS",
-    "system_admin": "PASS",
-    "total": "6 passed"
+    "desktop_chrome": "6 passed",
+    "mobile_iphone_13_emulation": "6 passed",
+    "total": "12 passed"
   },
   "assertions": [
     "OIDC login and callback completed for each role",
@@ -19,6 +15,7 @@
     "importer file intake is enabled",
     "read-only roles still see dashboard/research navigation",
     "logout returns to local OIDC login screen",
+    "mobile viewport has no horizontal overflow and responsive rail remains visible",
     "viewer import preflight returns API 403",
     "analyst IoT write returns API 403",
     "other project import detail returns API 404",
@@ -33,5 +30,5 @@
     "system_admin": ["read", "import", "qc", "jobs", "freeze"]
   },
   "backend_pytest": "27 passed",
-  "generated_at": "2026-12-05T15:45:00+08:00"
+  "generated_at": "2026-12-05T19:03:00+08:00"
 }
