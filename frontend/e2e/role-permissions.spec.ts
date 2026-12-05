@@ -66,6 +66,10 @@ for (const fixture of fixtures) {
       await expect(page.getByText(/角色 .* 僅可查看資料/)).toBeVisible()
     }
 
+    await page.getByRole('button', { name: '運維驗收' }).click()
+    await expect(page.getByRole('heading', { name: '運維驗收狀態' })).toBeVisible()
+    await expect(page.locator('.operations-hero').getByText('SYNTHETIC_ONLY', { exact: true })).toBeVisible()
+
     await page.getByRole('button', { name: '登出' }).click()
     await expect(page.getByRole('button', { name: /使用本機 OIDC 登入/ })).toBeVisible()
   })

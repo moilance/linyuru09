@@ -2,6 +2,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional
 
@@ -15,7 +16,7 @@ from sqlalchemy.orm import Session
 from .auth import Principal, check_project, get_principal, require
 from .config import settings
 from .contracts import AnalysisJobRequest, FreezeRequest, IoTEvent, SubmitImportRequest
-from .db import AnalysisJob, Artifact, Cycle, Device, Farm, ImportBatch, Observation, Pond, Project, Snapshot, as_dict, get_session, init_schema, json_hash, new_id, now_iso, set_session_context
+from .db import AnalysisJob, Artifact, Cycle, Device, Farm, ImportBatch, JobOutbox, Observation, Pond, Project, SchedulerLease, Snapshot, as_dict, get_session, init_schema, json_hash, new_id, now_iso, set_session_context
 from .importer import build_import_status, inspect_artifact, normalize_iot_event, persist_records, preflight_frame, standardize_frame
 from ..p3_dispatch import dispatch_pending_once, enqueue_job
 from ..p3_celery import celery_available
@@ -121,6 +122,34 @@ def metrics(x_metrics_token: Optional[str] = Header(default=None)) -> Response:
     if not settings.synthetic_mode and x_metrics_token != settings.metrics_auth_token:
         raise HTTPException(status_code=401, detail="metrics token required")
     return Response(content=generate_latest(), media_type=CONTENT_TYPE_LATEST)
+
+
+@app.get("/api/v1/operations/status")
+def operations_status(principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> dict[str, Any]:
+    require(principal, "read")
+    project_id = principal.project_id
+    job_statuses = {status: int(session.scalar(select(func.count()).select_from(AnalysisJob).where(AnalysisJob.project_id == project_id, AnalysisJob.status == status)) or 0) for status in ("QUEUED", "RUNNING", "SUCCEEDED", "FAILED")}
+    outbox_statuses = {status: int(session.scalar(select(func.count()).select_from(JobOutbox).join(AnalysisJob, JobOutbox.job_id == AnalysisJob.id).where(AnalysisJob.project_id == project_id, JobOutbox.status == status)) or 0) for status in ("PENDING", "DISPATCHED", "FAILED_STALE")}
+    stale_cutoff = (datetime.now(timezone.utc) - timedelta(seconds=settings.watchdog_timeout_seconds)).isoformat()
+    stale_running = int(session.scalar(select(func.count()).select_from(AnalysisJob).where(AnalysisJob.project_id == project_id, AnalysisJob.status == "RUNNING", AnalysisJob.heartbeat_at.is_not(None), AnalysisJob.heartbeat_at < stale_cutoff)) or 0)
+    lease = session.scalar(select(SchedulerLease).where(SchedulerLease.name == "analysis-scheduler"))
+    platform = health(session)
+    return {
+        "status": "ok",
+        "generated_at": now_iso(),
+        "scope": project_id,
+        "health": platform,
+        "jobs": {"by_status": job_statuses, "stale_running": stale_running},
+        "outbox": {"by_status": outbox_statuses, "pending": outbox_statuses["PENDING"]},
+        "scheduler": {"lease": as_dict(lease) if lease else None, "watchdog_timeout_seconds": settings.watchdog_timeout_seconds},
+        "release": {
+            "origin": "SYNTHETIC_ONLY",
+            "scientific_release": False,
+            "prediction_release": False,
+            "locked": True,
+            "metric": "aqua_scientific_release_lock",
+        },
+    }
 
 
 @app.get("/api/v1/me")

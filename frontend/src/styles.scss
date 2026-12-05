@@ -235,6 +235,37 @@ button:disabled { cursor: not-allowed; }
 .empty-visual h3 { color: var(--ink-strong); font-size: 20px; font-weight: 650; margin: 0 0 8px; }
 .empty-visual p { max-width: 560px; color: var(--muted-strong); font-size: 12px; line-height: 1.7; margin: 0; }
 
+.operations-workspace { display: grid; gap: 16px; }
+.operations-hero { min-height: 218px; display: grid; grid-template-columns: minmax(0, 1fr) auto; gap: 30px; align-items: center; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--paper); box-shadow: var(--shadow-lg); padding: 32px clamp(28px, 4vw, 48px); }
+.operations-hero h2 { max-width: 780px; color: var(--ink-strong); font-size: clamp(32px, 3.2vw, 46px); font-weight: 620; line-height: 1.1; letter-spacing: -.045em; margin: 15px 0 16px; }
+.operations-hero p { max-width: 680px; color: var(--muted-strong); line-height: 1.8; font-size: 13px; margin: 0; }
+.operations-hero .button-outline { min-width: 112px; }
+.operations-grid { display: grid; grid-template-columns: minmax(0, 1.05fr) minmax(0, .95fr); gap: 16px; }
+.operations-service-panel, .operations-worker-panel, .operations-scheduler-panel, .operations-release-panel { min-width: 0; }
+.operations-list { display: grid; gap: 12px; padding: 0 24px 24px; }
+.operations-list div { display: grid; grid-template-columns: 150px minmax(0, 1fr) auto; align-items: center; gap: 12px; border-top: 1px solid var(--line); padding-top: 12px; }
+.operations-list span, .ops-metric-row span, .lease-detail span, .release-checks span { color: var(--muted); font-size: 9px; letter-spacing: .06em; }
+.operations-list strong { color: var(--ink-strong); font-size: 11px; font-weight: 700; overflow-wrap: anywhere; }
+.ops-state { border-radius: 999px; padding: 5px 8px; font-size: 8px; letter-spacing: .08em; }
+.ops-state.ready { color: var(--accent-strong); border: 1px solid #a8d5c5; background: var(--accent-soft); }
+.ops-state.check { color: var(--warning); border: 1px solid #e5c991; background: var(--warning-soft); }
+.ops-state.alert { color: var(--danger); border: 1px solid #e7b9ba; background: var(--danger-soft); }
+.ops-metric-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 0 24px 18px; }
+.ops-metric-row div { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper-soft); padding: 14px; }
+.ops-metric-row strong { display: block; color: var(--ink-strong); font-size: 22px; font-weight: 700; margin-top: 8px; overflow-wrap: anywhere; }
+.ops-detail { display: flex; flex-wrap: wrap; justify-content: space-between; gap: 8px; border-top: 1px solid var(--line); margin: 0 24px; padding: 14px 0 0; color: var(--muted); font-size: 10px; }
+.lease-detail { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 0 24px 18px; }
+.lease-detail div, .release-checks div { min-width: 0; border-top: 1px solid var(--line); padding-top: 11px; }
+.lease-detail span, .release-checks span { display: block; }
+.lease-detail strong, .release-checks strong { display: block; color: var(--ink-strong); font-size: 11px; font-weight: 700; margin-top: 7px; overflow-wrap: anywhere; }
+.operations-scheduler-panel, .operations-release-panel { padding-bottom: 24px; }
+.operations-scheduler-panel > h3, .operations-release-panel > h3 { margin: 10px 24px 19px; }
+.operations-scheduler-panel .empty, .operations-scheduler-panel .lock-note, .operations-release-panel .lock-note { margin-left: 24px; margin-right: 24px; }
+.release-checks { display: grid; gap: 12px; margin: 0 24px; }
+.release-checks div { display: flex; justify-content: space-between; gap: 15px; }
+.release-checks strong { color: var(--accent-strong); text-align: right; }
+.text-alert { color: var(--danger) !important; }
+
 .role-card { margin-top: 28px; padding: 15px 13px; border: 1px solid #cfe4db; border-radius: var(--radius-md); background: rgba(255, 255, 255, .65); }
 .role-card > strong { display: block; color: var(--ink-strong); font-size: 13px; font-weight: 750; margin-top: 7px; }
 .capability-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; }
@@ -261,7 +292,7 @@ button:active { transform: translateY(1px); }
 
 @media (max-width: 1100px) {
   .rail { width: 206px; flex-basis: 206px; }
-  .panel-grid, .lower-grid, .research-status-grid, .research-result-grid, .model-output-grid { grid-template-columns: 1fr; }
+  .panel-grid, .lower-grid, .research-status-grid, .research-result-grid, .model-output-grid, .operations-grid { grid-template-columns: 1fr; }
   .hero-copy h2 { font-size: 38px; }
 }
 
@@ -296,6 +327,16 @@ button:active { transform: translateY(1px); }
   .footer span { display: block; margin-top: 5px; }
   .research-hero { display: block; padding: 28px 24px; }
   .research-hero h2 { font-size: 34px; }
+  .operations-hero { display: block; padding: 28px 24px; }
+  .operations-hero h2 { font-size: 34px; }
+  .ops-metric-row { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-left: 18px; padding-right: 18px; }
+  .operations-list { padding-left: 18px; padding-right: 18px; }
+  .operations-list div { grid-template-columns: 120px minmax(0, 1fr) auto; }
+  .ops-detail { margin-left: 18px; margin-right: 18px; }
+  .lease-detail { grid-template-columns: 1fr; padding-left: 18px; padding-right: 18px; }
+  .operations-scheduler-panel > h3, .operations-release-panel > h3 { margin-left: 18px; margin-right: 18px; }
+  .operations-scheduler-panel .empty, .operations-scheduler-panel .lock-note, .operations-release-panel .lock-note { margin-left: 18px; margin-right: 18px; }
+  .release-checks { margin-left: 18px; margin-right: 18px; }
   .release-seal { width: 132px; height: 132px; margin: 25px 0 0; justify-self: start; }
   .release-seal strong { font-size: 17px; }
   .job-detail { padding-left: 18px; padding-right: 18px; }

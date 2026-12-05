@@ -158,6 +158,26 @@ def test_metrics_endpoint_and_release_lock():
     assert "aqua_scientific_release_lock 1.0" in response.text
 
 
+def test_operations_status_exposes_project_scoped_runtime_state():
+    with TestClient(app) as client:
+        response = client.get(
+            "/api/v1/operations/status",
+            headers={"X-User-ID": "ops-test", "X-Role": "viewer", "X-Project-ID": "SYNTHETIC-PROJECT"},
+        )
+    assert response.status_code == 200
+    payload = response.json()
+    assert payload["scope"] == "SYNTHETIC-PROJECT"
+    assert payload["release"] == {
+        "origin": "SYNTHETIC_ONLY",
+        "scientific_release": False,
+        "prediction_release": False,
+        "locked": True,
+        "metric": "aqua_scientific_release_lock",
+    }
+    assert payload["health"]["p4"]["scientific_release_locked"] is True
+    assert "PENDING" in payload["outbox"]["by_status"]
+
+
 def test_backup_fails_closed_on_sqlite(monkeypatch: pytest.MonkeyPatch, tmp_path: Path):
     original = settings.database_url
     object.__setattr__(settings, "database_url", "sqlite:////private/tmp/p4_backup_not_postgres.sqlite3")
