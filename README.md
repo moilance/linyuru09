@@ -82,6 +82,10 @@ npm run test:e2e
 
 同一套 CI 也會執行 `tests_p4/test_role_api_negative.py` 的 API 403／跨 project 404 負向測試，並在 GitHub Actions 中啟動本機 Keycloak、OIDC API 與 Chromium。
 
+### P7 發布閘門與部署前安全驗收
+
+P7 新增唯讀的 `GET /api/v1/analysis-jobs/{job_id}/release-gate` 與 `run_p7_preflight.py`。發布閘門會檢查資料來源、PI 審查、版本鏈、輸出驗證、來源追溯、release flags 與正式部署安全條件；preflight 會檢查 OIDC、AWS Secret Manager、PostgreSQL、RabbitMQ/Celery、加密備份、RLS／還原／監控證據與正式資料切換核准。P7 沒有發布 mutation API，`can_publish` 維持 `false`。本階段驗收證據見 [docs/p7_release_gate_security_acceptance_20261205.md](/Users/lance/Documents/ChatGPT/Research%20Plateform/docs/p7_release_gate_security_acceptance_20261205.md)。
+
 ## P1 已實作邊界
 
 - 人工 CSV／無巨集 XLSX preflight、原始檔案 SHA-256、來源列、欄位 mapping 與受控保存。
