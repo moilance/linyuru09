@@ -22,6 +22,7 @@ from .importer import build_import_status, inspect_artifact, normalize_iot_event
 from ..p3_dispatch import dispatch_pending_once, enqueue_job
 from ..p3_celery import celery_available
 from ..p4_observability import CONTENT_TYPE_LATEST, METRICS_AVAILABLE, generate_latest, new_request_id, observe_request
+from ..p7_release_gate import evaluate_release_gate
 
 
 app = FastAPI(
@@ -627,6 +628,24 @@ def get_analysis_history(job_id: str, principal: Principal = Depends(get_princip
     if job is None or job.project_id != principal.project_id:
         raise HTTPException(status_code=404, detail="找不到研究工作。")
     return _revision_history(job, session)
+
+
+@app.get("/api/v1/analysis-jobs/{job_id}/release-gate")
+def get_release_gate(job_id: str, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> dict[str, Any]:
+    """Return a read-only P7 release decision for the project-scoped job."""
+    require(principal, "read")
+    job = session.get(AnalysisJob, job_id)
+    if job is None or job.project_id != principal.project_id:
+        raise HTTPException(status_code=404, detail="找不到研究工作或不在目前 project scope。")
+    history = _revision_history(job, session)
+    reviews = list(
+        session.scalars(
+            select(ReviewDecision)
+            .where(ReviewDecision.job_id == job.id)
+            .order_by(ReviewDecision.created_at.asc())
+        )
+    )
+    return evaluate_release_gate(job, reviews=reviews, history=history, config=settings)
 
 
 @app.get("/api/v1/analysis-jobs/{job_id}")
