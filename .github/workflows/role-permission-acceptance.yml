@@ -24,7 +24,7 @@ jobs:
           .venv/bin/pip install -r requirements-p4.txt
 
       - name: Run backend and API negative tests
-        run: .venv/bin/python -m pytest -q tests tests_p1 tests_p2 tests_p3 tests_p4 tests_p6
+        run: .venv/bin/python -m pytest -q tests tests_p1 tests_p2 tests_p3 tests_p4 tests_p6 tests_p7
 
       - name: Set up Node
         uses: actions/setup-node@v4
