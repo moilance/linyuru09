@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from .auth import Principal, check_project, get_principal, require, require_role
 from .config import settings
-from .contracts import AnalysisJobRequest, FreezeRequest, IoTEvent, ReviewDecisionRequest, SubmitImportRequest
+from .contracts import AnalysisJobRequest, FreezeRequest, IoTEvent, RevisionRequest, ReviewDecisionRequest, SubmitImportRequest
 from .db import AnalysisJob, Artifact, Cycle, Device, Farm, ImportBatch, JobOutbox, Notification, Observation, Pond, Project, ReviewDecision, SchedulerLease, Snapshot, as_dict, create_notification, get_session, init_schema, json_hash, new_id, now_iso, set_session_context
 from .exports import build_csv, build_pdf
 from .importer import build_import_status, inspect_artifact, normalize_iot_event, persist_records, preflight_frame, standardize_frame
@@ -440,6 +440,78 @@ def create_analysis_job(request: AnalysisJobRequest, principal: Principal = Depe
     return JSONResponse(status_code=202, content={"job": as_dict(job), "worker": worker_state, "outbox": dispatch, "message": "已入列；HTTP request 不執行研究運算。"})
 
 
+@app.post("/api/v1/analysis-jobs/{job_id}/revisions")
+def create_analysis_revision(
+    job_id: str,
+    request: RevisionRequest,
+    principal: Principal = Depends(get_principal),
+    session: Session = Depends(db_session),
+) -> JSONResponse:
+    """Create a new immutable job version after a PI RETURN decision."""
+    require(principal, "jobs")
+    parent = session.get(AnalysisJob, job_id)
+    if parent is None or parent.project_id != principal.project_id:
+        raise HTTPException(status_code=404, detail="找不到研究工作或 scope 不符。")
+    existing_by_key = session.scalar(select(AnalysisJob).where(AnalysisJob.idempotency_key == request.idempotency_key))
+    if existing_by_key:
+        return JSONResponse(status_code=200, content={"job": as_dict(existing_by_key), "idempotent": True, "worker": "CELERY_NOT_CONNECTED"})
+    if parent.status != "SUCCEEDED" or not parent.result_json:
+        raise HTTPException(status_code=409, detail="只有已驗證完成的研究工作可以建立修訂版本。")
+    if parent.result_json.get("origin") != "SYNTHETIC_ONLY" or parent.result_json.get("scientific_release") is not False or parent.result_json.get("prediction_release") is not False:
+        raise HTTPException(status_code=409, detail="研究輸出未符合合成資料 release lock。")
+    returned = session.scalar(
+        select(ReviewDecision)
+        .where(ReviewDecision.job_id == parent.id, ReviewDecision.decision == "RETURN")
+        .order_by(ReviewDecision.created_at.desc())
+        .limit(1)
+    )
+    if returned is None:
+        raise HTTPException(status_code=409, detail="只有 PI 已退回的研究草稿可以建立新版本。")
+    child = session.scalar(
+        select(AnalysisJob)
+        .where(AnalysisJob.revision_of_job_id == parent.id)
+        .order_by(AnalysisJob.created_at.desc())
+        .limit(1)
+    )
+    if child is not None:
+        raise HTTPException(status_code=409, detail="此退回版本已有修訂工作；請沿著最新版本繼續。")
+    snapshot_id = request.snapshot_id or parent.snapshot_id
+    snapshot = session.get(Snapshot, snapshot_id)
+    if snapshot is None or snapshot.project_id != principal.project_id:
+        raise HTTPException(status_code=404, detail="找不到修訂版本使用的 snapshot 或 scope 不符。")
+    if snapshot.status != "FROZEN":
+        raise HTTPException(status_code=409, detail="修訂版本只能使用 FROZEN snapshot。")
+    parameters = dict(parent.parameters_json or {})
+    parameters.update(request.parameters)
+    parameters["revision_note"] = request.reason
+    job = AnalysisJob(
+        id=new_id("job"), project_id=principal.project_id, snapshot_id=snapshot.id,
+        job_type=request.job_type or parent.job_type, status="QUEUED",
+        idempotency_key=request.idempotency_key, parameters_json=parameters,
+        revision_of_job_id=parent.id, revision_no=parent.revision_no + 1,
+        revision_note=request.reason, created_by=principal.user_id, created_at=now_iso(),
+    )
+    session.add(job)
+    session.flush()
+    create_notification(
+        session,
+        project_id=job.project_id,
+        job_id=job.id,
+        kind="JOB_ACCEPTED",
+        title="研究修訂版本已受理",
+        message="新版本已關聯至 PI 退回的研究草稿，等待背景程序處理。",
+        payload={
+            "job_status": "QUEUED", "research_state": "REVISION_PENDING_BACKGROUND_WORK",
+            "release_state": "LOCKED", "revision_of_job_id": parent.id, "revision_no": job.revision_no,
+        },
+    )
+    enqueue_job(session, job)
+    session.commit()
+    dispatch = dispatch_pending_once(session, limit=1)
+    worker_state = "CELERY_CONNECTED" if dispatch["dispatched"] else "CELERY_NOT_CONNECTED"
+    return JSONResponse(status_code=202, content={"job": as_dict(job), "worker": worker_state, "outbox": dispatch, "message": "修訂版本已入列；原版本與 PI 退回紀錄均保留。"})
+
+
 @app.get("/api/v1/analysis-jobs")
 def list_analysis_jobs(principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> list[dict[str, Any]]:
     require(principal, "read")
@@ -495,6 +567,66 @@ def mark_notification_read(
         notification.read_at = now_iso()
         session.commit()
     return {"notification": as_dict(notification), "idempotent": notification.status == "READ"}
+
+
+def _revision_history(job: AnalysisJob, session: Session) -> dict[str, Any]:
+    jobs = list(
+        session.scalars(
+            select(AnalysisJob)
+            .where(AnalysisJob.project_id == job.project_id)
+            .order_by(AnalysisJob.created_at.asc())
+        )
+    )
+    by_id = {item.id: item for item in jobs}
+    by_parent: dict[str, list[AnalysisJob]] = {}
+    for item in jobs:
+        if item.revision_of_job_id:
+            by_parent.setdefault(item.revision_of_job_id, []).append(item)
+    root = job
+    seen: set[str] = set()
+    while root.revision_of_job_id and root.revision_of_job_id in by_id and root.id not in seen:
+        seen.add(root.id)
+        root = by_id[root.revision_of_job_id]
+    chain: list[AnalysisJob] = []
+    current = root
+    seen.clear()
+    while current.id not in seen:
+        chain.append(current)
+        seen.add(current.id)
+        children = by_parent.get(current.id, [])
+        if not children:
+            break
+        current = children[-1]
+    revisions: list[dict[str, Any]] = []
+    for item in chain:
+        summary = as_dict(item)
+        summary.pop("result_json", None)
+        summary.pop("error_message", None)
+        decisions = list(
+            session.scalars(
+                select(ReviewDecision)
+                .where(ReviewDecision.job_id == item.id)
+                .order_by(ReviewDecision.created_at.asc())
+            )
+        )
+        summary["reviews"] = [as_dict(decision) for decision in decisions]
+        summary["is_current"] = item.id == job.id
+        revisions.append(summary)
+    return {
+        "root_job_id": root.id,
+        "current_job_id": chain[-1].id if chain else job.id,
+        "revisions": revisions,
+        "release_state": "LOCKED",
+    }
+
+
+@app.get("/api/v1/analysis-jobs/{job_id}/history")
+def get_analysis_history(job_id: str, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> dict[str, Any]:
+    require(principal, "read")
+    job = session.get(AnalysisJob, job_id)
+    if job is None or job.project_id != principal.project_id:
+        raise HTTPException(status_code=404, detail="找不到研究工作。")
+    return _revision_history(job, session)
 
 
 @app.get("/api/v1/analysis-jobs/{job_id}")
