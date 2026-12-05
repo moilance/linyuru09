@@ -51,7 +51,7 @@ cd frontend
 npm run test:e2e
 ```
 
-前提是本機 Keycloak、OIDC API 8000 與 Vite 5173 已啟動；結果證據為 `docs/p4_local_oidc_role_e2e_20261205.json`。目前六個角色（viewer/importer/analyst/pi/qc_reviewer/system_admin）均通過；另有 API 403／跨 project 404 負向測試，且不把前端 disabled 視為安全邊界，API 仍會再次驗證 Bearer token 與 project scope。CI workflow 位於 `.github/workflows/role-permission-acceptance.yml`。
+前提是本機 Keycloak、OIDC API 8000 與 Vite 5173 已啟動；結果證據為 `docs/p4_local_oidc_role_e2e_20261205.json`。目前六個角色（viewer/importer/analyst/pi/qc_reviewer/system_admin）在 Chrome 桌面與 iPhone 13 模擬 viewport 共 12 個案例均通過，並檢查手機版無水平溢位；另有 API 403／跨 project 404 負向測試，且不把前端 disabled 視為安全邊界，API 仍會再次驗證 Bearer token 與 project scope。CI workflow 位於 `.github/workflows/role-permission-acceptance.yml`。
 
 Playwright 從 `storage/local_test_fixtures/role-fixtures.json` 讀取執行時帳密；該檔案由上述 generator 產生且不會提交到 repository。
 

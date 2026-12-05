@@ -44,6 +44,14 @@ for (const fixture of fixtures) {
   test(`role ${fixture.role} sees only its permitted operations`, async ({ page }) => {
     await login(page, fixture)
 
+    if ((page.viewportSize()?.width ?? 1024) <= 500) {
+      const hasHorizontalOverflow = await page.evaluate(() => (
+        document.documentElement.scrollWidth > document.documentElement.clientWidth + 1
+      ))
+      expect(hasHorizontalOverflow).toBe(false)
+      await expect(page.locator('.rail')).toBeVisible()
+    }
+
     const roleCard = page.locator('.role-card')
     await expect(roleCard).toContainText(fixture.role)
     await expect(roleCard.locator('.capability-chip.allowed')).toHaveCount(fixture.allowedCapabilityCount)
