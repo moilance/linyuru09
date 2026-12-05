@@ -60,3 +60,12 @@ class ReviewDecisionRequest(BaseModel):
     decision: Literal["APPROVE", "RETURN"]
     reason: str = Field(min_length=10, max_length=2000)
 
+
+class RevisionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    idempotency_key: str = Field(min_length=1, max_length=160)
+    reason: str = Field(min_length=10, max_length=2000)
+    snapshot_id: Optional[str] = None
+    job_type: Optional[Literal["biostatistics", "evolution", "ml"]] = None
+    parameters: dict[str, Any] = Field(default_factory=dict)
+

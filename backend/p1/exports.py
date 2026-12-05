@@ -21,6 +21,9 @@ def _rows(job: Any, result: dict[str, Any], review: dict[str, Any] | None) -> It
     metadata = [
         ("provenance", "job_id", job.id, "analysis_jobs"),
         ("provenance", "snapshot_id", job.snapshot_id, "analysis_jobs"),
+        ("provenance", "revision_no", getattr(job, "revision_no", 1), "analysis_jobs"),
+        ("provenance", "revision_of_job_id", getattr(job, "revision_of_job_id", None), "analysis_jobs"),
+        ("provenance", "revision_note", getattr(job, "revision_note", None), "analysis_jobs"),
         ("provenance", "artifact_root", result.get("artifact_root"), "verified research output"),
         ("provenance", "origin", result.get("origin"), "verified research output"),
         ("provenance", "release_state", "LOCKED", "release policy"),
@@ -66,6 +69,7 @@ def build_pdf(job: Any, result: dict[str, Any], review: dict[str, Any] | None = 
         "Status: SYNTHETIC_ONLY / RELEASE LOCKED",
         f"Job: {job.id}",
         f"Snapshot: {job.snapshot_id}",
+        f"Revision: {getattr(job, 'revision_no', 1)} / parent {getattr(job, 'revision_of_job_id', None) or '-'}",
         f"Source: {result.get('source', 'verified research output / metrics.csv')}",
         "",
         "SAMPLE",
