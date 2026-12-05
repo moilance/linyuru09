@@ -239,6 +239,21 @@ class Notification(Base):
     __table_args__ = (UniqueConstraint("job_id", "kind", name="uq_notification_job_kind"),)
 
 
+class ReviewDecision(Base):
+    """Append-only PI decision for one verified research draft."""
+
+    __tablename__ = "review_decisions"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    job_id: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    decision: Mapped[str] = mapped_column(String(16), nullable=False)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    reviewer_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    reviewer_role: Mapped[str] = mapped_column(String(40), nullable=False)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    result_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
 def _engine():
     kwargs: dict[str, Any] = {"future": True, "pool_pre_ping": True}
     if settings.database_url.startswith("sqlite"):

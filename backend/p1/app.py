@@ -13,10 +13,11 @@ from fastapi.responses import JSONResponse, Response
 from sqlalchemy import func, select
 from sqlalchemy.orm import Session
 
-from .auth import Principal, check_project, get_principal, require
+from .auth import Principal, check_project, get_principal, require, require_role
 from .config import settings
-from .contracts import AnalysisJobRequest, FreezeRequest, IoTEvent, SubmitImportRequest
-from .db import AnalysisJob, Artifact, Cycle, Device, Farm, ImportBatch, JobOutbox, Notification, Observation, Pond, Project, SchedulerLease, Snapshot, as_dict, create_notification, get_session, init_schema, json_hash, new_id, now_iso, set_session_context
+from .contracts import AnalysisJobRequest, FreezeRequest, IoTEvent, ReviewDecisionRequest, SubmitImportRequest
+from .db import AnalysisJob, Artifact, Cycle, Device, Farm, ImportBatch, JobOutbox, Notification, Observation, Pond, Project, ReviewDecision, SchedulerLease, Snapshot, as_dict, create_notification, get_session, init_schema, json_hash, new_id, now_iso, set_session_context
+from .exports import build_csv, build_pdf
 from .importer import build_import_status, inspect_artifact, normalize_iot_event, persist_records, preflight_frame, standardize_frame
 from ..p3_dispatch import dispatch_pending_once, enqueue_job
 from ..p3_celery import celery_available
@@ -536,6 +537,12 @@ def get_research_result(job_id: str, principal: Principal = Depends(get_principa
         xaxis_title="cohort · partition · tier", yaxis_title="Brier score（越低越好）",
         margin=dict(l=48, r=24, t=56, b=110), showlegend=False,
     )
+    review = session.scalar(
+        select(ReviewDecision)
+        .where(ReviewDecision.job_id == job.id)
+        .order_by(ReviewDecision.created_at.desc())
+        .limit(1)
+    )
     return {
         "job_id": job.id, "status": job.status, "origin": result.get("origin"),
         "scientific_release": result.get("scientific_release"), "prediction_release": result.get("prediction_release"),
@@ -543,7 +550,110 @@ def get_research_result(job_id: str, principal: Principal = Depends(get_principa
         "report": result.get("report", {}), "model_cards": result.get("model_cards", []),
         "metrics": metrics, "verification": result.get("verification", {}),
         "figure": figure.to_plotly_json(), "source": "verified research output / metrics.csv",
+        "review": as_dict(review) if review else None,
     }
+
+
+def _reviewable_job(job_id: str, principal: Principal, session: Session) -> tuple[AnalysisJob, dict[str, Any], Optional[ReviewDecision]]:
+    require(principal, "read")
+    job = session.get(AnalysisJob, job_id)
+    if job is None or job.project_id != principal.project_id:
+        raise HTTPException(status_code=404, detail="找不到研究工作。")
+    if job.status != "SUCCEEDED" or not job.result_json:
+        raise HTTPException(status_code=409, detail="研究工作尚未產生可審查或匯出的驗證輸出。")
+    result = job.result_json
+    if result.get("origin") != "SYNTHETIC_ONLY" or result.get("scientific_release") is not False or result.get("prediction_release") is not False:
+        raise HTTPException(status_code=409, detail="研究輸出未符合合成資料 release lock。")
+    review = session.scalar(
+        select(ReviewDecision)
+        .where(ReviewDecision.job_id == job.id)
+        .order_by(ReviewDecision.created_at.desc())
+        .limit(1)
+    )
+    return job, result, review
+
+
+@app.get("/api/v1/analysis-jobs/{job_id}/review")
+def get_review_decision(job_id: str, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> dict[str, Any]:
+    job, _result, current = _reviewable_job(job_id, principal, session)
+    decisions = list(
+        session.scalars(
+            select(ReviewDecision)
+            .where(ReviewDecision.job_id == job.id)
+            .order_by(ReviewDecision.created_at.asc())
+        )
+    )
+    return {
+        "job_id": job.id,
+        "current": as_dict(current) if current else None,
+        "decisions": [as_dict(item) for item in decisions],
+        "reviewable": current is None,
+        "release_state": "LOCKED",
+    }
+
+
+@app.post("/api/v1/analysis-jobs/{job_id}/review")
+def create_review_decision(
+    job_id: str,
+    request: ReviewDecisionRequest,
+    principal: Principal = Depends(get_principal),
+    session: Session = Depends(db_session),
+) -> dict[str, Any]:
+    require_role(principal, "pi")
+    job, result, current = _reviewable_job(job_id, principal, session)
+    if job.created_by == principal.user_id:
+        raise HTTPException(status_code=403, detail="PI 不得審查自己建立的研究工作。")
+    if current is not None:
+        raise HTTPException(status_code=409, detail="PI 審查決策為不可覆寫紀錄；請建立新的研究工作版本。")
+    decision = ReviewDecision(
+        id=new_id("review"), project_id=job.project_id, job_id=job.id,
+        decision=request.decision, reason=request.reason,
+        reviewer_id=principal.user_id, reviewer_role=principal.role,
+        created_at=now_iso(), result_hash=json_hash(result),
+    )
+    session.add(decision)
+    kind = "PI_REVIEW_APPROVED" if request.decision == "APPROVE" else "PI_REVIEW_RETURNED"
+    create_notification(
+        session,
+        project_id=job.project_id,
+        job_id=job.id,
+        kind=kind,
+        title="PI 審查已完成" if request.decision == "APPROVE" else "研究草稿已退回",
+        message=("草稿已通過 PI 審查，但仍未進入發布。" if request.decision == "APPROVE" else "草稿已退回；請建立新的研究工作版本後再審查。"),
+        payload={
+            "job_status": job.status,
+            "research_state": "PI_APPROVED" if request.decision == "APPROVE" else "RETURNED",
+            "release_state": "LOCKED",
+        },
+    )
+    session.commit()
+    return {
+        "decision": as_dict(decision),
+        "release_state": "LOCKED",
+        "message": "審查決策已寫入不可覆寫紀錄；科研結果仍不可發布。",
+    }
+
+
+@app.get("/api/v1/analysis-jobs/{job_id}/exports.csv")
+def export_research_csv(job_id: str, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> Response:
+    job, result, review = _reviewable_job(job_id, principal, session)
+    content = build_csv(job, result, as_dict(review) if review else None)
+    return Response(
+        content=content,
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="research-draft-{job.id}.csv"'},
+    )
+
+
+@app.get("/api/v1/analysis-jobs/{job_id}/exports.pdf")
+def export_research_pdf(job_id: str, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> Response:
+    job, result, review = _reviewable_job(job_id, principal, session)
+    content = build_pdf(job, {**result, "source": "verified research output / metrics.csv"}, as_dict(review) if review else None)
+    return Response(
+        content=content,
+        media_type="application/pdf",
+        headers={"Content-Disposition": f'attachment; filename="research-draft-{job.id}.pdf"'},
+    )
 
 
 # Keep direct TestClient use deterministic as well as ASGI startup use.

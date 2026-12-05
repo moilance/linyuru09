@@ -54,3 +54,9 @@ class AnalysisJobRequest(BaseModel):
     idempotency_key: str = Field(min_length=1, max_length=160)
     parameters: dict[str, Any] = Field(default_factory=dict)
 
+
+class ReviewDecisionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    decision: Literal["APPROVE", "RETURN"]
+    reason: str = Field(min_length=10, max_length=2000)
+
