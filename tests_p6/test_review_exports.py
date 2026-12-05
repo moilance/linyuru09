@@ -102,3 +102,56 @@ def test_pi_cannot_review_own_job() -> None:
     client = TestClient(app)
     response = client.post(f"/api/v1/analysis-jobs/{job_id}/review", headers=PI, json={"decision": "RETURN", "reason": "The author cannot review this own draft."})
     assert response.status_code == 403
+
+
+def test_returned_draft_creates_linked_revision_and_history() -> None:
+    job_id = _succeeded_job()
+    client = TestClient(app)
+    returned = client.post(
+        f"/api/v1/analysis-jobs/{job_id}/review",
+        headers=PI,
+        json={"decision": "RETURN", "reason": "Please add the missing validation note before review."},
+    )
+    assert returned.status_code == 200
+
+    with SessionLocal() as session:
+        parent = session.get(AnalysisJob, job_id)
+        assert parent is not None
+        snapshot_id = parent.snapshot_id
+
+    revision = client.post(
+        f"/api/v1/analysis-jobs/{job_id}/revisions",
+        headers=ANALYST,
+        json={
+            "idempotency_key": "revision-" + uuid.uuid4().hex,
+            "reason": "Added the validation note requested by the PI.",
+            "snapshot_id": snapshot_id,
+            "parameters": {"engine_mode": "synthetic_demo"},
+        },
+    )
+    assert revision.status_code == 202, revision.text
+    child = revision.json()["job"]
+    assert child["revision_of_job_id"] == job_id
+    assert child["revision_no"] == 2
+    assert child["revision_note"] == "Added the validation note requested by the PI."
+    assert child["status"] == "QUEUED"
+
+    history = client.get(f"/api/v1/analysis-jobs/{job_id}/history", headers=ANALYST)
+    assert history.status_code == 200
+    payload = history.json()
+    assert payload["root_job_id"] == job_id
+    assert payload["current_job_id"] == child["id"]
+    assert [item["id"] for item in payload["revisions"]] == [job_id, child["id"]]
+    assert payload["revisions"][0]["reviews"][0]["decision"] == "RETURN"
+    assert payload["revisions"][1]["reviews"] == []
+    assert payload["release_state"] == "LOCKED"
+
+    duplicate_revision = client.post(
+        f"/api/v1/analysis-jobs/{job_id}/revisions",
+        headers=ANALYST,
+        json={"idempotency_key": "revision-" + uuid.uuid4().hex, "reason": "Try to create a second child version."},
+    )
+    assert duplicate_revision.status_code == 409
+
+    foreign_history = client.get(f"/api/v1/analysis-jobs/{job_id}/history", headers=OTHER_PROJECT)
+    assert foreign_history.status_code == 404
