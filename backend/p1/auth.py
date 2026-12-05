@@ -76,6 +76,11 @@ def require(principal: Principal, capability: str) -> None:
         raise HTTPException(status_code=403, detail=f"角色 {principal.role} 沒有 {capability} 權限。")
 
 
+def require_role(principal: Principal, role: str) -> None:
+    if principal.role != role:
+        raise HTTPException(status_code=403, detail=f"只有 {role} 可以作出此研究審查決策。")
+
+
 def check_project(principal: Principal, project_id: str) -> None:
     if principal.project_id != project_id:
         raise HTTPException(status_code=404, detail="資源不存在或不在目前 project scope。")
