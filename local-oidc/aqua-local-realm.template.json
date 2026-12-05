@@ -89,7 +89,7 @@
       "lastName": "Importer",
       "emailVerified": true,
       "attributes": {"project_id": ["SYNTHETIC-PROJECT"], "farm_id": ["SYN-FARM-01"]},
-      "credentials": [{"type": "password", "value": "local-test-password", "temporary": false}],
+      "credentials": [{"type": "password", "value": "__GENERATED_AT_RUNTIME__", "temporary": false}],
       "realmRoles": ["importer"]
     },
     {
@@ -100,7 +100,7 @@
       "lastName": "Analyst",
       "emailVerified": true,
       "attributes": {"project_id": ["SYNTHETIC-PROJECT"], "farm_id": ["SYN-FARM-01"]},
-      "credentials": [{"type": "password", "value": "local-test-password", "temporary": false}],
+      "credentials": [{"type": "password", "value": "__GENERATED_AT_RUNTIME__", "temporary": false}],
       "realmRoles": ["analyst"]
     },
     {
@@ -111,7 +111,7 @@
       "lastName": "PI",
       "emailVerified": true,
       "attributes": {"project_id": ["SYNTHETIC-PROJECT"], "farm_id": ["SYN-FARM-01"]},
-      "credentials": [{"type": "password", "value": "local-test-password", "temporary": false}],
+      "credentials": [{"type": "password", "value": "__GENERATED_AT_RUNTIME__", "temporary": false}],
       "realmRoles": ["pi"]
     },
     {
@@ -122,7 +122,7 @@
       "lastName": "QC",
       "emailVerified": true,
       "attributes": {"project_id": ["SYNTHETIC-PROJECT"], "farm_id": ["SYN-FARM-01"]},
-      "credentials": [{"type": "password", "value": "local-test-password", "temporary": false}],
+      "credentials": [{"type": "password", "value": "__GENERATED_AT_RUNTIME__", "temporary": false}],
       "realmRoles": ["qc_reviewer"]
     },
     {
@@ -133,7 +133,7 @@
       "lastName": "Admin",
       "emailVerified": true,
       "attributes": {"project_id": ["SYNTHETIC-PROJECT"], "farm_id": ["SYN-FARM-01"]},
-      "credentials": [{"type": "password", "value": "local-test-password", "temporary": false}],
+      "credentials": [{"type": "password", "value": "__GENERATED_AT_RUNTIME__", "temporary": false}],
       "realmRoles": ["system_admin"]
     },
     {
@@ -144,7 +144,7 @@
       "lastName": "OtherProject",
       "emailVerified": true,
       "attributes": {"project_id": ["OTHER-PROJECT"], "farm_id": ["FARM-B"]},
-      "credentials": [{"type": "password", "value": "local-test-password", "temporary": false}],
+      "credentials": [{"type": "password", "value": "__GENERATED_AT_RUNTIME__", "temporary": false}],
       "realmRoles": ["viewer"]
     }
   ]

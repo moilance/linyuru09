@@ -3,6 +3,8 @@
 ## 1. 啟動 PostgreSQL 與 RabbitMQ
 
 ```sh
+export POSTGRES_PASSWORD='<local-runtime-password>'
+export RABBITMQ_DEFAULT_PASS="$POSTGRES_PASSWORD"
 docker compose -f docker-compose.p2.yml up -d postgres rabbitmq
 docker compose -f docker-compose.p2.yml ps
 ```
@@ -10,7 +12,7 @@ docker compose -f docker-compose.p2.yml ps
 ## 2. 套用 schema 與 RLS
 
 ```sh
-export DATABASE_URL=postgresql+psycopg://aqua:aqua_dev_only@127.0.0.1:5432/aqua_research
+export DATABASE_URL=postgresql+psycopg://aqua:<migration-password>@127.0.0.1:5432/aqua_research
 export POSTGRES_RUNTIME_ROLE=aqua_app
 export POSTGRES_RUNTIME_PASSWORD='<runtime-secret-from-secret-manager>'
 ./.venv/bin/alembic upgrade head

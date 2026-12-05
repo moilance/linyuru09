@@ -43,6 +43,14 @@ jobs:
           npm run test -- --run
           npm run build
 
+      - name: Generate ephemeral local OIDC fixtures
+        run: |
+          KC_BOOTSTRAP_ADMIN_PASSWORD="$(.venv/bin/python -c 'import secrets; print(secrets.token_urlsafe(24))')"
+          AQUA_E2E_TEST_PASSWORD="$(.venv/bin/python -c 'import secrets; print(secrets.token_urlsafe(24))')"
+          echo "KC_BOOTSTRAP_ADMIN_PASSWORD=$KC_BOOTSTRAP_ADMIN_PASSWORD" >> "$GITHUB_ENV"
+          echo "AQUA_E2E_TEST_PASSWORD=$AQUA_E2E_TEST_PASSWORD" >> "$GITHUB_ENV"
+          .venv/bin/python scripts/generate_local_oidc_fixtures.py
+
       - name: Install Playwright Chromium
         working-directory: frontend
         run: npx playwright install --with-deps chromium
@@ -60,7 +68,7 @@ jobs:
 
       - name: Create ignored CI secret fixture
         run: |
-          .venv/bin/python -c 'import json; from pathlib import Path; root=Path.cwd(); (root/"storage/ci").mkdir(parents=True, exist_ok=True); p=root/"local-oidc/local-secrets.json"; p.write_text(json.dumps({"DATABASE_URL": f"sqlite:///{root}/storage/ci/p1.sqlite3", "CELERY_BROKER_URL": "amqp://aqua:aqua_dev_only@127.0.0.1:5672//", "CELERY_RESULT_BACKEND": "rpc://", "METRICS_AUTH_TOKEN": "ci-local-only"}))'
+          .venv/bin/python -c 'import json, secrets; from pathlib import Path; root=Path.cwd(); (root/"storage/ci").mkdir(parents=True, exist_ok=True); p=root/"local-oidc/local-secrets.json"; p.write_text(json.dumps({"DATABASE_URL": f"sqlite:///{root}/storage/ci/p1.sqlite3", "CELERY_BROKER_URL": "amqp://127.0.0.1:5672//", "CELERY_RESULT_BACKEND": "rpc://", "METRICS_AUTH_TOKEN": secrets.token_urlsafe(32)}))'
 
       - name: Start OIDC API
         run: |
