@@ -32,9 +32,10 @@
 - 本機 backup：PostgreSQL custom format，49,095 bytes，`pg_restore --list` 122 個 TOC entries；SHA-256 `8eb04df09b93ed72c1a11874d873cb885e9a7b3699ec9e7a0d42d17f9c74b820`。隔離 restore database 驗證 `alembic=0006_p6_revision_links`、`analysis_jobs=4`、public tables=18，驗收後已清理。
 - API metrics：`aqua_scientific_release_lock 1.0`；P7 release-gate 200 與跨 project 404 request counter 均可觀測。
 - 本機執行 `run_p7_preflight.py --json` 正確回傳 `BLOCKED`，並列出 synthetic／本機 secret provider／SQLite fallback／缺少正式 runtime evidence 等阻擋碼。
+- GitHub Actions clean runner：[#58](https://github.com/moilance/linyuru09/actions/runs/47535574945) `success`；backend/API、frontend unit/build、Keycloak、OIDC API、Chromium Playwright E2E 與清理步驟均成功。
 
 ## 尚未宣稱通過
 
 - 沒有正式資料集、正式 IdP、AWS Secret Manager secret/IAM、加密 object storage/KMS、正式監控告警與 production host，因此不宣稱已完成正式部署或正式科研發布。
 - 本階段不會把合成資料、模型卡或 Plotly 圖表包裝成可發布的科研成果。
-- GitHub Actions clean runner 尚需由本次 P7 PR 執行；本機測試通過不替代 CI 結果。
+- GitHub Actions clean runner 已通過本次 PR；這仍不等同正式雲端 IdP、Secret Manager 或正式資料發布驗收。
