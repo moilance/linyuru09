@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from .auth import Principal, check_project, get_principal, require
 from .config import settings
 from .contracts import AnalysisJobRequest, FreezeRequest, IoTEvent, SubmitImportRequest
-from .db import AnalysisJob, Artifact, Cycle, Device, Farm, ImportBatch, JobOutbox, Observation, Pond, Project, SchedulerLease, Snapshot, as_dict, get_session, init_schema, json_hash, new_id, now_iso, set_session_context
+from .db import AnalysisJob, Artifact, Cycle, Device, Farm, ImportBatch, JobOutbox, Notification, Observation, Pond, Project, SchedulerLease, Snapshot, as_dict, create_notification, get_session, init_schema, json_hash, new_id, now_iso, set_session_context
 from .importer import build_import_status, inspect_artifact, normalize_iot_event, persist_records, preflight_frame, standardize_frame
 from ..p3_dispatch import dispatch_pending_once, enqueue_job
 from ..p3_celery import celery_available
@@ -423,6 +423,15 @@ def create_analysis_job(request: AnalysisJobRequest, principal: Principal = Depe
     )
     session.add(job)
     session.flush()
+    create_notification(
+        session,
+        project_id=job.project_id,
+        job_id=job.id,
+        kind="JOB_ACCEPTED",
+        title="研究工作已受理",
+        message="工作已寫入佇列，等待背景程序處理。",
+        payload={"job_status": "QUEUED", "research_state": "PENDING_BACKGROUND_WORK", "release_state": "LOCKED"},
+    )
     enqueue_job(session, job)
     session.commit()
     dispatch = dispatch_pending_once(session, limit=1)
@@ -441,6 +450,50 @@ def list_analysis_jobs(principal: Principal = Depends(get_principal), session: S
         item.pop("error_message", None)
         summaries.append(item)
     return summaries
+
+
+@app.get("/api/v1/notifications")
+def list_notifications(
+    unread_only: bool = Query(default=False),
+    limit: int = Query(default=20, ge=1, le=100),
+    principal: Principal = Depends(get_principal),
+    session: Session = Depends(db_session),
+) -> dict[str, Any]:
+    """Return database-backed, project-scoped workflow notifications."""
+    require(principal, "read")
+    query = select(Notification).where(Notification.project_id == principal.project_id)
+    if unread_only:
+        query = query.where(Notification.status == "UNREAD")
+    notifications = list(session.scalars(query.order_by(Notification.created_at.desc()).limit(limit)))
+    unread_count = session.scalar(
+        select(func.count(Notification.id)).where(
+            Notification.project_id == principal.project_id,
+            Notification.status == "UNREAD",
+        )
+    ) or 0
+    return {
+        "notifications": [as_dict(item) for item in notifications],
+        "unread_count": int(unread_count),
+        "scope": principal.project_id,
+        "source": "database notification center",
+    }
+
+
+@app.post("/api/v1/notifications/{notification_id}/read")
+def mark_notification_read(
+    notification_id: str,
+    principal: Principal = Depends(get_principal),
+    session: Session = Depends(db_session),
+) -> dict[str, Any]:
+    require(principal, "read")
+    notification = session.get(Notification, notification_id)
+    if notification is None or notification.project_id != principal.project_id:
+        raise HTTPException(status_code=404, detail="找不到通知或不在目前 project scope。")
+    if notification.status != "READ":
+        notification.status = "READ"
+        notification.read_at = now_iso()
+        session.commit()
+    return {"notification": as_dict(notification), "idempotent": notification.status == "READ"}
 
 
 @app.get("/api/v1/analysis-jobs/{job_id}")

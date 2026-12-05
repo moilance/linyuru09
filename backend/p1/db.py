@@ -221,6 +221,24 @@ class JobAttempt(Base):
     error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
 
+class Notification(Base):
+    """Project-scoped notification center records."""
+
+    __tablename__ = "notifications"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    job_id: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    kind: Mapped[str] = mapped_column(String(40), nullable=False)
+    status: Mapped[str] = mapped_column(String(16), default="UNREAD", nullable=False, index=True)
+    title: Mapped[str] = mapped_column(String(200), nullable=False)
+    message: Mapped[str] = mapped_column(Text, nullable=False)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    read_at: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+    payload_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+
+    __table_args__ = (UniqueConstraint("job_id", "kind", name="uq_notification_job_kind"),)
+
+
 def _engine():
     kwargs: dict[str, Any] = {"future": True, "pool_pre_ping": True}
     if settings.database_url.startswith("sqlite"):
@@ -302,4 +320,30 @@ def json_hash(value: Any) -> str:
 
 def new_id(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex}"
+
+
+def create_notification(
+    session: Session,
+    *,
+    project_id: str,
+    job_id: str,
+    kind: str,
+    title: str,
+    message: str,
+    payload: Optional[dict[str, Any]] = None,
+) -> Notification:
+    """Create one idempotent, project-scoped notification for a job state."""
+    existing = session.scalar(
+        select(Notification).where(Notification.job_id == job_id, Notification.kind == kind)
+    )
+    if existing is not None:
+        return existing
+    notification = Notification(
+        id=new_id("note"), project_id=project_id, job_id=job_id, kind=kind,
+        status="UNREAD", title=title, message=message, created_at=now_iso(),
+        payload_json=payload or {},
+    )
+    session.add(notification)
+    session.flush()
+    return notification
 

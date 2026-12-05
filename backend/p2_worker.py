@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .p1.config import settings
-from .p1.db import AnalysisJob, SessionLocal, as_dict, get_session, init_schema, now_iso, set_session_context
+from .p1.db import AnalysisJob, SessionLocal, as_dict, create_notification, get_session, init_schema, now_iso, set_session_context
 from .p1.research_adapter import run_allowlisted
 from .p3_runtime import finish_attempt, start_attempt
 
@@ -38,6 +38,15 @@ def _fail(session: Session, job: AnalysisJob, message: str, *, output_root: Opti
     job.result_json = {"origin": "SYNTHETIC_ONLY", "scientific_release": False, "prediction_release": False, "error": message, "artifact_root": str(output_root) if output_root else None}
     job.heartbeat_at = now_iso()
     finish_attempt(session, job.id, "FAILED", message)
+    create_notification(
+        session,
+        project_id=job.project_id,
+        job_id=job.id,
+        kind="JOB_FAILED",
+        title="研究工作驗證失敗",
+        message="背景工作未產生可檢查草稿；請查看工作錯誤與驗證紀錄。",
+        payload={"job_status": "FAILED", "research_state": "VERIFICATION_FAILED", "release_state": "LOCKED"},
+    )
     session.commit()
     return {"job": as_dict(job)}
 
@@ -100,6 +109,15 @@ def run_job_once(session: Session, *, job_id: Optional[str] = None, output_root:
         }
         job.error_message = None
         finish_attempt(session, job.id, "SUCCEEDED")
+        create_notification(
+            session,
+            project_id=job.project_id,
+            job_id=job.id,
+            kind="JOB_DRAFT_READY",
+            title="可供檢查的研究草稿",
+            message="研究輸出已完成驗證，草稿等待 PI 檢查；目前不可發布。",
+            payload={"job_status": "SUCCEEDED", "research_state": "DRAFT_PENDING_PI_REVIEW", "origin": "SYNTHETIC_ONLY", "release_state": "LOCKED"},
+        )
         session.commit()
         return {"job": as_dict(job), "stdout_tail": process.stdout[-1000:], "verification": verification}
     except Exception as exc:
