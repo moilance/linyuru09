@@ -305,6 +305,25 @@ button:disabled { cursor: not-allowed; }
 .review-buttons, .export-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
 .export-actions { padding-top: 15px; border-top: 1px solid var(--line); margin-top: 17px; }
 .export-actions .button-secondary, .export-actions .button-outline { min-width: 148px; }
+.revision-history-panel { grid-column: 1 / -1; padding: 24px 26px; }
+.revision-history-panel .panel-head { padding: 0; }
+.revision-list { display: grid; gap: 0; margin-top: 18px; }
+.revision-row { display: grid; grid-template-columns: 42px minmax(0, 1fr); gap: 13px; padding: 15px 0; border-top: 1px solid var(--line); }
+.revision-row.is-current { background: linear-gradient(90deg, #fbfffd, transparent); }
+.revision-marker { width: 36px; height: 36px; display: grid; place-content: center; color: var(--accent-strong); border: 1px solid #b9ded1; border-radius: 50%; background: var(--accent-soft); font-size: 10px; font-weight: 750; }
+.revision-copy { min-width: 0; }
+.revision-top { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+.revision-top strong { color: var(--ink-strong); font-size: 11px; overflow-wrap: anywhere; }
+.review-chip, .current-chip { border-radius: 999px; padding: 5px 8px; font-size: 8px; letter-spacing: .06em; }
+.review-chip.approve { color: var(--accent-strong); border: 1px solid #a8d5c5; background: var(--accent-soft); }
+.review-chip.return { color: var(--warning); border: 1px solid #e5c991; background: var(--warning-soft); }
+.current-chip { color: #607987; border: 1px solid #c5d7df; background: #f0f6f8; }
+.revision-meta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 8px; color: var(--muted); font-size: 9px; }
+.revision-copy p { color: var(--muted-strong); font-size: 11px; line-height: 1.65; margin: 8px 0 0; }
+.revision-form { display: grid; gap: 8px; border-top: 1px solid var(--line); margin-top: 8px; padding-top: 16px; }
+.revision-form label { color: var(--muted-strong); font-size: 10px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+.revision-form textarea { width: 100%; min-height: 74px; resize: vertical; border: 1px solid #cfe4db; border-radius: var(--radius-sm); padding: 11px 12px; color: var(--ink-strong); background: #fff; font: inherit; font-size: 12px; line-height: 1.6; }
+.revision-form .button-primary { justify-self: start; }
 
 .role-card { margin-top: 28px; padding: 15px 13px; border: 1px solid #cfe4db; border-radius: var(--radius-md); background: rgba(255, 255, 255, .65); }
 .role-card > strong { display: block; color: var(--ink-strong); font-size: 13px; font-weight: 750; margin-top: 7px; }
@@ -397,6 +416,8 @@ button:active { transform: translateY(1px); }
   .draft-actions-panel { padding: 20px 18px; }
   .review-buttons, .export-actions { display: grid; grid-template-columns: 1fr; }
   .review-buttons button, .export-actions button { width: 100%; }
+  .revision-history-panel { padding: 20px 18px; }
+  .revision-form .button-primary { width: 100%; }
   .research-chart-panel .panel-head { display: block; }
   .source-badge { display: inline-block; margin-top: 12px; max-width: 100%; }
   .summary-grid { gap: 12px; }
