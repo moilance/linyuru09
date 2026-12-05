@@ -2,9 +2,9 @@
 
 - 驗收日期：2026-12-05（Asia/Taipei）
 - 驗收性質：本機 Docker clean-runner parity；不是 GitHub-hosted Actions run
-- Git 狀態：目前專案沒有 remote、沒有 HEAD commit，工作檔案尚未提交，因此本次不能誠實標示為 GitHub Actions 雲端執行
+- Git 狀態：初次本機 parity 驗收時尚未連接 remote；後續已完成 GitHub 授權、commit 與 Actions 實際 run
 - 對應 workflow：[role-permission-acceptance.yml](../.github/workflows/role-permission-acceptance.yml)
-- GitHub workflow 已加入 `workflow_dispatch`，待 repository remote、commit 與 GitHub 權限具備後可手動觸發
+- GitHub workflow 已加入 `workflow_dispatch`，目前可由 repository 的 Actions 頁面手動觸發
 
 ## Clean runner
 
@@ -38,7 +38,7 @@ clean runner 首次執行暴露出 P4 依賴清單不完整；已在 `requiremen
 
 ## 邊界與下一步
 
-本紀錄證明 workflow 的核心命令可在乾淨 Docker runner 啟動 Keycloak、API 與 Chromium；不等同 GitHub hosted runner 的成功 run。要完成真正 GitHub Actions 驗收，需先建立／連結 GitHub repository、提交目前工作樹，再從 Actions 以 `workflow_dispatch` 觸發並保存 run URL、job log 與 artifact。
+本節記錄的是初次本機 Docker parity 驗收，當時尚不等同 GitHub hosted runner；後續的實際 GitHub Actions 結果記錄於下節。
 
 ## GitHub Actions 實際 run
 
