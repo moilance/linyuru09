@@ -4,9 +4,12 @@
 
 ## 1. 啟動本機 IdP
 
-Keycloak 只使用本機 Docker volume；realm 匯入檔是 `local-oidc/aqua-local-realm.json`。管理帳密是 dev-only fixture，不得帶到正式環境。
+Keycloak 只使用本機 Docker volume；realm 匯入檔 `local-oidc/aqua-local-realm.json` 由公開的 template 與執行時環境變數產生。管理帳密與測試使用者密碼都只存在於本機／CI 的執行時 fixture，不得帶到正式環境。
 
 ```sh
+export KC_BOOTSTRAP_ADMIN_PASSWORD="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
+export AQUA_E2E_TEST_PASSWORD="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
+./.venv/bin/python scripts/generate_local_oidc_fixtures.py
 DOCKER=/Applications/Docker.app/Contents/Resources/bin/docker
 "$DOCKER" compose -f docker-compose.local-oidc.yml up -d keycloak
 ```
@@ -25,7 +28,7 @@ audience: aqua-research-api
 ./.venv/bin/python run_local_oidc_acceptance.py
 ```
 
-腳本會暫時產生被 `.gitignore` 排除的 `local-oidc/local-secrets.json`，並以兩個版本的 secret 檔重新載入設定。輸出只保存 secret SHA-256 fingerprint，不保存 secret 明文。
+腳本會讀取被 `.gitignore` 排除的角色密碼 fixture，並暫時產生被 `.gitignore` 排除的 `local-oidc/local-secrets.json`，再以兩個版本的 secret 檔重新載入設定。輸出只保存 secret SHA-256 fingerprint，不保存 secret 明文。
 
 驗收內容：
 
@@ -49,6 +52,8 @@ npm run test:e2e
 ```
 
 前提是本機 Keycloak、OIDC API 8000 與 Vite 5173 已啟動；結果證據為 `docs/p4_local_oidc_role_e2e_20261205.json`。目前六個角色（viewer/importer/analyst/pi/qc_reviewer/system_admin）均通過；另有 API 403／跨 project 404 負向測試，且不把前端 disabled 視為安全邊界，API 仍會再次驗證 Bearer token 與 project scope。CI workflow 位於 `.github/workflows/role-permission-acceptance.yml`。
+
+Playwright 從 `storage/local_test_fixtures/role-fixtures.json` 讀取執行時帳密；該檔案由上述 generator 產生且不會提交到 repository。
 
 ## 3. 限制
 

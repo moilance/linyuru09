@@ -26,7 +26,9 @@ def upgrade() -> None:
         return
 
     role = os.getenv("POSTGRES_RUNTIME_ROLE", "aqua_app").strip()
-    password = os.getenv("POSTGRES_RUNTIME_PASSWORD", "aqua_app_dev_only")
+    password = os.getenv("POSTGRES_RUNTIME_PASSWORD")
+    if not password:
+        raise RuntimeError("POSTGRES_RUNTIME_PASSWORD must be supplied by the migration environment")
     role_sql = _identifier(role, "POSTGRES_RUNTIME_ROLE")
     escaped_role = role.replace("'", "''")
     escaped_password = password.replace("'", "''")

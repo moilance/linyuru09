@@ -1,6 +1,7 @@
 from __future__ import annotations
 
 import os
+import secrets
 import uuid
 from pathlib import Path
 
@@ -11,6 +12,7 @@ from fastapi import HTTPException
 os.environ.setdefault("SYNTHETIC_MODE", "true")
 os.environ.setdefault("AUTH_MODE", "synthetic_headers")
 os.environ.setdefault("DATABASE_URL", f"sqlite:///{Path('/private/tmp') / ('p3_infra_' + uuid.uuid4().hex + '.sqlite3')}")
+os.environ.setdefault("JWT_HS256_SECRET", secrets.token_urlsafe(32))
 
 from backend.p1.auth import decode_access_token, get_principal, mint_access_token  # noqa: E402
 from backend.p1.config import settings  # noqa: E402
@@ -18,6 +20,11 @@ from backend.p1.db import AnalysisJob, SessionLocal, Snapshot, init_schema, new_
 from backend.p3_dispatch import dispatch_pending_once, enqueue_job  # noqa: E402
 from backend.p3_runtime import acquire_lease, scheduler_once, watchdog_once  # noqa: E402
 import backend.p3_dispatch as dispatch_module  # noqa: E402
+
+# The full test suite imports the shared settings singleton before this module;
+# inject the ephemeral test secret without adding a source-controlled fallback.
+if not settings.jwt_hs256_secret:
+    object.__setattr__(settings, "jwt_hs256_secret", os.environ["JWT_HS256_SECRET"])
 
 
 @pytest.fixture(scope="module", autouse=True)

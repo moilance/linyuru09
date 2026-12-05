@@ -25,7 +25,7 @@ PostgreSQL 真機證據需另執行：
 
 ```sh
 docker compose -f docker-compose.p1.yml up -d postgres
-DATABASE_URL=postgresql+psycopg://aqua:aqua_dev_only@127.0.0.1:5432/aqua_research \
+DATABASE_URL=postgresql+psycopg://aqua:<runtime-password>@127.0.0.1:5432/aqua_research \
   alembic upgrade head
 ```
 

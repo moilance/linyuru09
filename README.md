@@ -31,7 +31,7 @@ npm run dev
 ```sh
 cp .env.example .env
 docker compose -f docker-compose.p1.yml up -d postgres
-DATABASE_URL=postgresql+psycopg://aqua:aqua_dev_only@127.0.0.1:5432/aqua_research alembic upgrade head
+DATABASE_URL=postgresql+psycopg://<user>:<password>@127.0.0.1:5432/aqua_research alembic upgrade head
 ```
 
 P1 fallback 模式不依賴 Celery/RabbitMQ；`POST /api/v1/analysis-jobs` 仍只建立可重啟、可冪等的 durable job。P3 已加入 database outbox 與 Celery dispatch seam，但 HTTP request 永遠不直接執行研究引擎。
@@ -59,6 +59,9 @@ P4 已加入 AWS Secrets Manager adapter、production fail-closed config、OIDC 
 若不使用任何雲端或付費資源，可用本機 Keycloak 驗證登入、角色／project 隔離與 secret rotation fixture：
 
 ```sh
+export KC_BOOTSTRAP_ADMIN_PASSWORD="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
+export AQUA_E2E_TEST_PASSWORD="$(python -c 'import secrets; print(secrets.token_urlsafe(24))')"
+./.venv/bin/python scripts/generate_local_oidc_fixtures.py
 DOCKER=/Applications/Docker.app/Contents/Resources/bin/docker
 "$DOCKER" compose -f docker-compose.local-oidc.yml up -d keycloak
 ./.venv/bin/python run_local_oidc_acceptance.py

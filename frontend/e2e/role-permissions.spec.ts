@@ -1,3 +1,5 @@
+import { readFileSync } from 'node:fs'
+import { resolve } from 'node:path'
 import { expect, test, type Page } from '@playwright/test'
 
 type RoleFixture = {
@@ -7,17 +9,26 @@ type RoleFixture = {
   projectId: string
   canImport: boolean
   allowedCapabilityCount: number
-  heroAction: RegExp
+  heroAction: string
 }
 
-const fixtures: RoleFixture[] = [
-  { role: 'viewer', username: 'local-viewer-other-project', password: 'local-test-password', projectId: 'OTHER-PROJECT', canImport: false, allowedCapabilityCount: 1, heroAction: /查看收件/ },
-  { role: 'importer', username: 'local-importer', password: 'local-test-password', projectId: 'SYNTHETIC-PROJECT', canImport: true, allowedCapabilityCount: 2, heroAction: /開始收件/ },
-  { role: 'analyst', username: 'local-analyst', password: 'local-test-password', projectId: 'SYNTHETIC-PROJECT', canImport: false, allowedCapabilityCount: 2, heroAction: /查看收件/ },
-  { role: 'pi', username: 'local-pi', password: 'local-test-password', projectId: 'SYNTHETIC-PROJECT', canImport: false, allowedCapabilityCount: 4, heroAction: /查看收件/ },
-  { role: 'qc_reviewer', username: 'local-qc-reviewer', password: 'local-test-password', projectId: 'SYNTHETIC-PROJECT', canImport: true, allowedCapabilityCount: 3, heroAction: /開始收件/ },
-  { role: 'system_admin', username: 'local-system-admin', password: 'local-test-password', projectId: 'SYNTHETIC-PROJECT', canImport: true, allowedCapabilityCount: 5, heroAction: /開始收件/ },
-]
+const fixturePath = process.env.AQUA_E2E_FIXTURE_FILE
+  ?? resolve(process.cwd(), '..', 'storage', 'local_test_fixtures', 'role-fixtures.json')
+
+let fixtures: RoleFixture[]
+try {
+  fixtures = JSON.parse(readFileSync(fixturePath, 'utf-8')) as RoleFixture[]
+} catch (error) {
+  throw new Error(
+    `Missing generated OIDC E2E fixture at ${fixturePath}. Run `
+    + '`python scripts/generate_local_oidc_fixtures.py` before starting Keycloak.',
+    { cause: error },
+  )
+}
+
+if (fixtures.some((fixture) => !fixture.password || fixture.password.length < 16)) {
+  throw new Error('Generated OIDC E2E fixture does not contain a valid runtime password.')
+}
 
 async function login(page: Page, fixture: RoleFixture): Promise<void> {
   await page.goto('/')
@@ -37,7 +48,7 @@ for (const fixture of fixtures) {
     await expect(roleCard).toContainText(fixture.role)
     await expect(roleCard.locator('.capability-chip.allowed')).toHaveCount(fixture.allowedCapabilityCount)
 
-    await expect(page.getByRole('button', { name: fixture.heroAction })).toBeVisible()
+    await expect(page.getByRole('button', { name: new RegExp(fixture.heroAction) })).toBeVisible()
     const fileInput = page.locator('#file')
     if (fixture.canImport) {
       await expect(fileInput).toBeEnabled()

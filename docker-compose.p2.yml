@@ -4,7 +4,7 @@ services:
     environment:
       POSTGRES_DB: aqua_research
       POSTGRES_USER: aqua
-      POSTGRES_PASSWORD: aqua_dev_only
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:?Set POSTGRES_PASSWORD before starting local PostgreSQL}
     ports:
       - "5432:5432"
     volumes:
@@ -19,7 +19,7 @@ services:
     image: rabbitmq:3.13-management-alpine
     environment:
       RABBITMQ_DEFAULT_USER: aqua
-      RABBITMQ_DEFAULT_PASS: aqua_dev_only
+      RABBITMQ_DEFAULT_PASS: ${RABBITMQ_DEFAULT_PASS:?Set RABBITMQ_DEFAULT_PASS before starting local RabbitMQ}
       RABBITMQ_DEFAULT_VHOST: /
     ports:
       - "5672:5672"

@@ -10,6 +10,7 @@ from __future__ import annotations
 import hashlib
 import json
 import os
+import secrets
 import subprocess
 import sys
 import time
@@ -27,6 +28,7 @@ API_BASE = os.getenv("LOCAL_OIDC_API_URL", "http://127.0.0.1:8001")
 CLIENT_ID = "aqua-research-api"
 SECRET_FILE = ROOT / "local-oidc" / "local-secrets.json"
 LOCAL_DB = ROOT / "storage" / "local_oidc" / "p1_platform.sqlite3"
+FIXTURE_FILE = Path(os.getenv("AQUA_E2E_FIXTURE_FILE", ROOT / "storage" / "local_test_fixtures" / "role-fixtures.json"))
 
 
 def _request(url: str, *, method: str = "GET", data: bytes | None = None, headers: dict[str, str] | None = None) -> tuple[int, bytes]:
@@ -105,11 +107,21 @@ def _write_secret(version: str) -> None:
     SECRET_FILE.parent.mkdir(parents=True, exist_ok=True)
     payload = {
         "DATABASE_URL": f"sqlite:///{LOCAL_DB}",
-        "CELERY_BROKER_URL": "amqp://aqua:aqua_dev_only@127.0.0.1:5672//",
+        "CELERY_BROKER_URL": "amqp://127.0.0.1:5672//",
         "CELERY_RESULT_BACKEND": "rpc://",
-        "METRICS_AUTH_TOKEN": f"local-only-rotation-{version}-do-not-use-in-production",
+        "METRICS_AUTH_TOKEN": secrets.token_urlsafe(32),
     }
     SECRET_FILE.write_text(json.dumps(payload, indent=2), encoding="utf-8")
+
+
+def _load_fixtures() -> dict[str, dict[str, str]]:
+    if not FIXTURE_FILE.exists():
+        raise RuntimeError(
+            f"Missing generated OIDC fixture: {FIXTURE_FILE}. "
+            "Run .venv/bin/python scripts/generate_local_oidc_fixtures.py first."
+        )
+    rows = json.loads(FIXTURE_FILE.read_text(encoding="utf-8"))
+    return {str(row["role"]): row for row in rows}
 
 
 def _loaded_secret_fingerprint() -> str:
@@ -137,6 +149,7 @@ def main() -> int:
     jwks = f"{issuer}/protocol/openid-connect/certs"
     discovery = f"{issuer}/.well-known/openid-configuration"
     _wait(discovery)
+    fixtures = _load_fixtures()
 
     _write_secret("v1")
     first_fingerprint = _loaded_secret_fingerprint()
@@ -173,9 +186,12 @@ def main() -> int:
     )
     try:
         _wait(f"{API_BASE}/docs")
-        importer = _token("local-importer", "local-test-password")
-        analyst = _token("local-analyst", "local-test-password")
-        other_project = _token("local-viewer-other-project", "local-test-password")
+        importer_fixture = fixtures["importer"]
+        analyst_fixture = fixtures["analyst"]
+        other_project_fixture = fixtures["viewer"]
+        importer = _token(importer_fixture["username"], importer_fixture["password"])
+        analyst = _token(analyst_fixture["username"], analyst_fixture["password"])
+        other_project = _token(other_project_fixture["username"], other_project_fixture["password"])
 
         status, me = _api("/api/v1/me", importer)
         assert status == 200 and me["role"] == "importer" and me["project_id"] == "SYNTHETIC-PROJECT"

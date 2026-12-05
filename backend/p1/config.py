@@ -93,7 +93,9 @@ class Settings:
     secret_provider: str = _SECRET_PROVIDER
     secret_manager_secret_id_configured: bool = bool(os.getenv("SECRET_MANAGER_SECRET_ID"))
     local_secret_file_configured: bool = bool(_LOCAL_SECRET_FILE)
-    jwt_hs256_secret: str | None = _secret("JWT_HS256_SECRET", default="synthetic-dev-secret-change-me" if _SYNTHETIC_MODE else None)
+    # HS256 is test-only. It must be injected explicitly; there is no public
+    # development fallback that could be copied into a real deployment.
+    jwt_hs256_secret: str | None = _secret("JWT_HS256_SECRET", default=None, required=False)
     jwt_issuer: str = os.getenv("JWT_ISSUER", "aqua-research-platform")
     jwt_audience: str = os.getenv("JWT_AUDIENCE", "aqua-research-api")
     oidc_issuer_url: str = os.getenv("OIDC_ISSUER_URL", "")
@@ -104,7 +106,7 @@ class Settings:
     oidc_farm_claim: str = os.getenv("OIDC_FARM_CLAIM", "farm_id")
     oidc_jwks_cache_seconds: int = int(os.getenv("OIDC_JWKS_CACHE_SECONDS", "300"))
     oidc_clock_skew_seconds: int = int(os.getenv("OIDC_CLOCK_SKEW_SECONDS", "30"))
-    celery_broker_url: str = _secret("CELERY_BROKER_URL", default="amqp://aqua:aqua_dev_only@127.0.0.1:5672//", required=not _SYNTHETIC_MODE) or ""
+    celery_broker_url: str = _secret("CELERY_BROKER_URL", default=None, required=not _SYNTHETIC_MODE) or ""
     celery_result_backend: str = _secret("CELERY_RESULT_BACKEND", default="rpc://", required=False) or ""
     celery_task_always_eager: bool = os.getenv("CELERY_TASK_ALWAYS_EAGER", "false").lower() in {"1", "true", "yes"}
     scheduler_enabled: bool = os.getenv("P3_SCHEDULER_ENABLED", "false").lower() in {"1", "true", "yes"}
