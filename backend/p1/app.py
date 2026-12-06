@@ -605,11 +605,24 @@ def export_observations_csv(
             "source_id": row.source_id, "source_type": row.source_type, "mapping_version": row.mapping_version,
             "calibration_version": row.calibration_version,
         })
+    export_id = new_id("export")
+    record_audit_event(
+        session,
+        project_id=principal.project_id,
+        actor_id=principal.user_id,
+        actor_role=principal.role,
+        action="OBSERVATION_EXPORT_REQUESTED",
+        resource_type="observation_export",
+        resource_id=export_id,
+        reason="QC-safe observation extract requested.",
+        metadata={"farm_id": farm_id, "variable_code": variable_code, "qc_status": qc_status, "row_count": len(rows), "schema_version": "p27-observation-export-v1"},
+    )
+    session.commit()
     safe_project = "".join(character for character in principal.project_id if character.isalnum() or character in "-_") or "project"
     return Response(
         content=output.getvalue(),
         media_type="text/csv",
-        headers={"Content-Disposition": f'attachment; filename="observations-{safe_project}-{qc_status.lower()}.csv"'},
+        headers={"Content-Disposition": f'attachment; filename="observations-{safe_project}-{qc_status.lower()}.csv"', "X-Export-ID": export_id},
     )
 
 
