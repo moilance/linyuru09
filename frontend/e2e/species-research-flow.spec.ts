@@ -18,7 +18,7 @@ if (!importer || !pi) throw new Error('Missing generated importer or PI fixture.
 
 async function login(page: Page, fixture: RoleFixture): Promise<void> {
   await page.goto('/')
-  await page.getByRole('button', { name: /使用本機 OIDC 登入/ }).click()
+  await page.getByRole('button', { name: /登入研究平台/ }).click()
   await page.getByRole('textbox', { name: 'Username or email' }).fill(fixture.username)
   await page.getByRole('textbox', { name: 'Password' }).fill(fixture.password)
   await page.getByRole('button', { name: 'Sign In' }).click()
@@ -56,7 +56,7 @@ test('selected species CSV completes intake, snapshot, job and result handoff', 
     await expect(page.getByRole('status')).toContainText(`已提交 ${species.id} 收件：QC_PASS`)
   }
   await page.getByRole('button', { name: '登出' }).click()
-  await expect(page.getByRole('button', { name: /使用本機 OIDC 登入/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /登入研究平台/ })).toBeVisible()
 
   await login(page, pi)
   await page.getByRole('button', { name: '研究工作', exact: true }).click()

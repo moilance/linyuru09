@@ -12,7 +12,7 @@ if (!importer) throw new Error('Missing generated importer fixture.')
 
 async function login(page: Page, fixture: RoleFixture): Promise<void> {
   await page.goto('/')
-  await page.getByRole('button', { name: /使用本機 OIDC 登入/ }).click()
+  await page.getByRole('button', { name: /登入研究平台/ }).click()
   await page.getByRole('textbox', { name: 'Username or email' }).fill(fixture.username)
   await page.getByRole('textbox', { name: 'Password' }).fill(fixture.password)
   await page.getByRole('button', { name: 'Sign In' }).click()
