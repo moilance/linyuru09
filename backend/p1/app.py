@@ -2,6 +2,8 @@ from __future__ import annotations
 
 import hashlib
 import json
+import csv
+from io import StringIO
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from typing import Any, Optional
@@ -570,6 +572,45 @@ def observation_quality_summary(
         "scientific_release": False,
         "prediction_release": False,
     }
+
+
+@app.get("/api/v1/observations/export.csv")
+def export_observations_csv(
+    farm_id: Optional[str] = Query(default=None),
+    variable_code: Optional[str] = Query(default=None, max_length=80),
+    qc_status: str = Query(default="PASS", pattern="^(PASS|REVIEW|REJECT)$"),
+    principal: Principal = Depends(get_principal),
+    session: Session = Depends(db_session),
+) -> Response:
+    """Export a scoped, QC-labelled observation extract without raw payloads."""
+    require(principal, "read")
+    if principal.farm_id and farm_id is None:
+        farm_id = principal.farm_id
+    _scope(principal, principal.project_id, farm_id)
+    query = select(Observation).where(Observation.project_id == principal.project_id, Observation.qc_status == qc_status).order_by(Observation.observed_at_utc)
+    if farm_id:
+        query = query.where(Observation.farm_id == farm_id)
+    if variable_code:
+        query = query.where(Observation.variable_code == variable_code)
+    rows = list(session.scalars(query.limit(10000)))
+    columns = ["observation_id", "project_id", "farm_id", "pond_id", "cycle_id", "variable_code", "value", "unit", "observed_at_utc", "qc_status", "qc_reasons", "source_id", "source_type", "mapping_version", "calibration_version"]
+    output = StringIO()
+    writer = csv.DictWriter(output, fieldnames=columns, extrasaction="ignore")
+    writer.writeheader()
+    for row in rows:
+        writer.writerow({
+            "observation_id": row.id, "project_id": row.project_id, "farm_id": row.farm_id, "pond_id": row.pond_id,
+            "cycle_id": row.cycle_id, "variable_code": row.variable_code, "value": row.value, "unit": row.unit,
+            "observed_at_utc": row.observed_at_utc, "qc_status": row.qc_status, "qc_reasons": ";".join(row.qc_reasons or []),
+            "source_id": row.source_id, "source_type": row.source_type, "mapping_version": row.mapping_version,
+            "calibration_version": row.calibration_version,
+        })
+    safe_project = "".join(character for character in principal.project_id if character.isalnum() or character in "-_") or "project"
+    return Response(
+        content=output.getvalue(),
+        media_type="text/csv",
+        headers={"Content-Disposition": f'attachment; filename="observations-{safe_project}-{qc_status.lower()}.csv"'},
+    )
 
 
 @app.post("/api/v1/snapshots/freeze")
