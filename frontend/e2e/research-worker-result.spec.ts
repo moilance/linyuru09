@@ -95,6 +95,7 @@ test('independent local worker persists verified result for the React workspace'
   await expect(page.locator('.comparison-panel')).toContainText('metric rows 來自已驗證研究工作')
   await expect(page.locator('.reproducibility-panel')).toContainText('研究來源與可重現性')
   await expect(page.locator('.reproducibility-panel')).toContainText('SOURCE ARTIFACT INDEX')
+  await expect(page.getByRole('button', { name: '下載 JSON dossier', exact: true })).toBeVisible()
   await expect(page.locator('.research-workspace')).toContainText('SYNTHETIC_ONLY')
   await expect(page.locator('.release-seal')).toContainText('LOCKED')
 
