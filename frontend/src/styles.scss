@@ -458,6 +458,14 @@ button:disabled { cursor: not-allowed; }
 .qc-review-actions h4 { margin: 3px 0 0; color: var(--ink-strong); font-size: 15px; }
 .qc-review-actions > label { color: var(--muted-strong); font-size: 10px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
 .qc-review-actions textarea { width: 100%; min-height: 74px; resize: vertical; border: 1px solid #cfe4db; border-radius: var(--radius-sm); padding: 11px 12px; color: var(--ink-strong); background: #fff; font: inherit; font-size: 12px; line-height: 1.6; }
+.qc-history { display: grid; gap: 10px; margin: 18px 24px 0; padding-top: 16px; border-top: 1px solid var(--line); }
+.qc-history h4 { margin: 3px 0 2px; color: var(--ink-strong); font-size: 15px; }
+.qc-history-list { display: grid; gap: 0; }
+.qc-history-row { display: grid; grid-template-columns: 26px minmax(0, 1fr); gap: 10px; padding: 12px 0; border-top: 1px solid var(--line); }
+.qc-history-mark { width: 24px; height: 24px; display: grid; place-content: center; color: var(--accent-strong); background: var(--accent-soft); border: 1px solid #b9ded1; border-radius: 50%; font-size: 12px; }
+.qc-history-row strong { display: block; color: var(--ink-strong); font-size: 11px; }
+.qc-history-row small { display: block; margin-top: 4px; color: var(--muted); font-size: 9px; }
+.qc-history-row p { margin: 6px 0 0; color: var(--muted-strong); font-size: 10px; line-height: 1.6; }
 .export-actions { padding-top: 15px; border-top: 1px solid var(--line); margin-top: 17px; }
 .export-actions .button-secondary, .export-actions .button-outline { min-width: 148px; }
 .revision-history-panel { grid-column: 1 / -1; padding: 24px 26px; }
@@ -547,6 +555,7 @@ button:active { transform: translateY(1px); }
   .provenance-grid, .quality-detail-grid { grid-template-columns: 1fr; padding-left: 18px; padding-right: 18px; }
   .provenance-panel > .lock-note, .quality-detail-panel > .lock-note { margin-left: 18px; margin-right: 18px; }
   .qc-review-actions { margin-left: 18px; margin-right: 18px; }
+  .qc-history { margin-left: 18px; margin-right: 18px; }
   .series-chart-wrap { height: 360px; }
   .prep-grid { grid-template-columns: 1fr; padding-left: 18px; padding-right: 18px; }
   .research-preparation-panel > .lock-note { margin-left: 18px; margin-right: 18px; }

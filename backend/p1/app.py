@@ -298,6 +298,36 @@ def import_detail(import_id: str, principal: Principal = Depends(get_principal),
     return _import_response(batch, artifact)
 
 
+@app.get("/api/v1/imports/{import_id}/qc-history")
+def qc_history(import_id: str, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> dict[str, Any]:
+    """Return the redacted, project-scoped intake/QC history for one batch."""
+    require(principal, "read")
+    batch = session.get(ImportBatch, import_id)
+    if batch is None:
+        raise HTTPException(status_code=404, detail="找不到匯入批次。")
+    _scope(principal, batch.project_id, batch.farm_id)
+    events = list(session.scalars(
+        select(AuditEvent)
+        .where(
+            AuditEvent.project_id == batch.project_id,
+            AuditEvent.resource_type == "import_batch",
+            AuditEvent.resource_id == batch.id,
+            AuditEvent.action.in_(["IMPORT_PREFLIGHTED", "IMPORT_SUBMITTED", "QC_REVIEW_DECIDED"]),
+        )
+        .order_by(AuditEvent.created_at.asc(), AuditEvent.id.asc())
+    ))
+    return {
+        "import_id": batch.id,
+        "current_status": batch.status,
+        "events": [as_dict(event) for event in events],
+        "scope": principal.project_id,
+        "source": "project-scoped redacted QC history",
+        "release_state": "LOCKED",
+        "scientific_release": False,
+        "prediction_release": False,
+    }
+
+
 @app.post("/api/v1/imports/{import_id}/submit")
 def submit_import(import_id: str, request: SubmitImportRequest, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> dict[str, Any]:
     require(principal, "import")
