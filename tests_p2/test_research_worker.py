@@ -113,5 +113,4 @@ def test_worker_returns_no_queued_job_after_terminal_states():
         assert job is not None
         job.status = "SUCCEEDED"
     result = run_job_once(SessionLocal(), job_id=job_id, output_root=Path("/private/tmp/p2-no-queued-job"))
-    assert result["status"] == "NO_QUEUED_JOB"
-    assert result["job"] is None
+    assert result["status"] == "DUPLICATE_DELIVERY_IGNORED"

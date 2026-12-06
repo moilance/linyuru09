@@ -134,7 +134,7 @@ def operations_status(principal: Principal = Depends(get_principal), session: Se
     require(principal, "read")
     project_id = principal.project_id
     job_statuses = {status: int(session.scalar(select(func.count()).select_from(AnalysisJob).where(AnalysisJob.project_id == project_id, AnalysisJob.status == status)) or 0) for status in ("QUEUED", "RUNNING", "SUCCEEDED", "FAILED")}
-    outbox_statuses = {status: int(session.scalar(select(func.count()).select_from(JobOutbox).join(AnalysisJob, JobOutbox.job_id == AnalysisJob.id).where(AnalysisJob.project_id == project_id, JobOutbox.status == status)) or 0) for status in ("PENDING", "DISPATCHED", "FAILED_STALE")}
+    outbox_statuses = {status: int(session.scalar(select(func.count()).select_from(JobOutbox).join(AnalysisJob, JobOutbox.job_id == AnalysisJob.id).where(AnalysisJob.project_id == project_id, JobOutbox.status == status)) or 0) for status in ("PENDING", "DISPATCHING", "DISPATCHED", "FAILED_STALE")}
     stale_cutoff = (datetime.now(timezone.utc) - timedelta(seconds=settings.watchdog_timeout_seconds)).isoformat()
     stale_running = int(session.scalar(select(func.count()).select_from(AnalysisJob).where(AnalysisJob.project_id == project_id, AnalysisJob.status == "RUNNING", AnalysisJob.heartbeat_at.is_not(None), AnalysisJob.heartbeat_at < stale_cutoff)) or 0)
     lease = session.scalar(select(SchedulerLease).where(SchedulerLease.name == "analysis-scheduler"))

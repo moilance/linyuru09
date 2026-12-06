@@ -4,11 +4,12 @@ from __future__ import annotations
 
 import argparse
 import json
+import subprocess
 from pathlib import Path
 from typing import Any, Optional
 
 import pandas as pd
-from sqlalchemy import select
+from sqlalchemy import select, update
 from sqlalchemy.orm import Session
 
 from .p1.config import settings
@@ -16,25 +17,44 @@ from .p1.auth import Principal
 from .p1.db import AnalysisJob, SessionLocal, Snapshot, as_dict, create_notification, get_session, init_schema, now_iso, record_audit_event, set_session_context
 from .p1.research_adapter import run_allowlisted
 from .p1.snapshot_integrity import _verify_snapshot_manifest
+from .p3_retry import WorkerRetryableError
 from .p3_runtime import finish_attempt, start_attempt
 
 
 def _claim(session: Session, job_id: Optional[str] = None, worker_id: str = "p2-local-worker") -> Optional[AnalysisJob]:
-    query = select(AnalysisJob).where(AnalysisJob.status == "QUEUED").order_by(AnalysisJob.created_at).limit(1)
-    if job_id:
-        query = select(AnalysisJob).where(AnalysisJob.id == job_id, AnalysisJob.status == "QUEUED")
-    job = session.scalar(query)
-    if job is None:
+    # Select a candidate, then claim it with a conditional UPDATE.  The
+    # UPDATE row count is the ownership decision; two workers may observe the
+    # same QUEUED row, but only one can transition it to RUNNING.
+    for _ in range(8):
+        query = select(AnalysisJob).where(AnalysisJob.status == "QUEUED").order_by(AnalysisJob.created_at).limit(1)
+        if job_id:
+            query = select(AnalysisJob).where(AnalysisJob.id == job_id, AnalysisJob.status == "QUEUED")
+        candidate = session.scalar(query)
+        if candidate is None:
+            return None
+        claimed_at = now_iso()
+        claimed = session.execute(
+            update(AnalysisJob)
+            .where(AnalysisJob.id == candidate.id, AnalysisJob.status == "QUEUED")
+            .values(status="RUNNING", claimed_at=claimed_at, heartbeat_at=claimed_at)
+        )
+        if claimed.rowcount != 1:
+            session.rollback()
+            if job_id:
+                return None
+            continue
+        session.commit()
+        job = session.get(AnalysisJob, candidate.id)
+        if job is None:
+            return None
+        break
+    else:
         return None
-    job.status = "RUNNING"
-    job.claimed_at = now_iso()
-    job.heartbeat_at = now_iso()
-    session.commit()
     attempt = start_attempt(session, job, worker_id)
     record_audit_event(
         session, project_id=job.project_id, actor_id=worker_id, actor_role="worker",
         action="ANALYSIS_JOB_RUNNING", resource_type="analysis_job", resource_id=job.id,
-        metadata={"attempt_id": attempt.id, "attempt_no": attempt.attempt_no},
+        metadata={"attempt_id": attempt.id, "attempt_no": attempt.attempt_no, "claim_mode": "conditional_update"},
     )
     session.commit()
     return job
@@ -111,11 +131,36 @@ def _revalidate_manifest_before_execution(session: Session, job: AnalysisJob, wo
     return verification
 
 
+def _schedule_retry(session: Session, job: AnalysisJob, message: str, worker_id: str) -> None:
+    """Return a transiently failed job to QUEUED for Celery task retry."""
+    job.status = "QUEUED"
+    job.error_message = message[:4000]
+    job.heartbeat_at = now_iso()
+    finish_attempt(session, job.id, "RETRY", message)
+    record_audit_event(
+        session, project_id=job.project_id, actor_id=worker_id, actor_role="worker",
+        action="ANALYSIS_JOB_RETRY_SCHEDULED", resource_type="analysis_job", resource_id=job.id,
+        reason=message, metadata={"retryable": True, "status_after_retry_schedule": "QUEUED"},
+    )
+    session.commit()
+
+
 def run_job_once(session: Session, *, job_id: Optional[str] = None, output_root: Optional[Path] = None, worker_id: str = "p2-local-worker") -> dict[str, Any]:
     if not settings.synthetic_mode:
         raise RuntimeError("P2 synthetic worker 只允許在 SYNTHETIC_MODE=true 執行。")
     job = _claim(session, job_id, worker_id)
     if job is None:
+        if job_id:
+            duplicate = session.get(AnalysisJob, job_id)
+            if duplicate is not None and duplicate.status != "QUEUED":
+                record_audit_event(
+                    session, project_id=duplicate.project_id, actor_id=worker_id, actor_role="worker",
+                    action="ANALYSIS_JOB_DUPLICATE_DELIVERY_IGNORED", resource_type="analysis_job", resource_id=duplicate.id,
+                    reason="重複的 Celery delivery 未重新執行已被 claim 或已完成的工作。",
+                    metadata={"status": duplicate.status, "idempotent": True},
+                )
+                session.commit()
+                return {"job": as_dict(duplicate), "status": "DUPLICATE_DELIVERY_IGNORED", "worker_id": worker_id}
         return {"job": None, "status": "NO_QUEUED_JOB", "worker_id": worker_id}
     manifest_verification = _revalidate_manifest_before_execution(session, job, worker_id)
     if manifest_verification is None:
@@ -188,6 +233,10 @@ def run_job_once(session: Session, *, job_id: Optional[str] = None, output_root:
         )
         session.commit()
         return {"job": as_dict(job), "stdout_tail": process.stdout[-1000:], "verification": verification, "manifest_verification": manifest_verification}
+    except (WorkerRetryableError, subprocess.TimeoutExpired) as exc:
+        message = f"P2 worker transient failure：{exc}"
+        _schedule_retry(session, job, message, worker_id)
+        raise WorkerRetryableError(message) from exc
     except Exception as exc:
         return _fail(session, job, f"P2 worker exception：{exc}", output_root=run_dir)
 
