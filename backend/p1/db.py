@@ -357,6 +357,27 @@ def new_id(prefix: str) -> str:
     return f"{prefix}_{uuid.uuid4().hex}"
 
 
+def compute_audit_event_hash(
+    *,
+    event_id: str,
+    project_id: str,
+    actor_id: str,
+    actor_role: str,
+    action: str,
+    resource_type: str,
+    resource_id: str,
+    reason: Optional[str],
+    metadata: dict[str, Any],
+    created_at: str,
+) -> str:
+    return json_hash({
+        "id": event_id, "project_id": project_id, "actor_id": actor_id,
+        "actor_role": actor_role, "action": action, "resource_type": resource_type,
+        "resource_id": resource_id, "reason": reason, "metadata": metadata,
+        "created_at": created_at,
+    })
+
+
 def create_notification(
     session: Session,
     *,
@@ -399,23 +420,15 @@ def record_audit_event(
     safe_metadata = metadata or {}
     event_id = new_id("audit")
     created_at = now_iso()
-    digest_payload = {
-        "id": event_id,
-        "project_id": project_id,
-        "actor_id": actor_id,
-        "actor_role": actor_role,
-        "action": action,
-        "resource_type": resource_type,
-        "resource_id": resource_id,
-        "reason": reason,
-        "metadata": safe_metadata,
-        "created_at": created_at,
-    }
     event = AuditEvent(
         id=event_id, project_id=project_id, actor_id=actor_id, actor_role=actor_role,
         action=action, resource_type=resource_type, resource_id=resource_id,
         reason=reason, metadata_json=safe_metadata, created_at=created_at,
-        event_hash=json_hash(digest_payload),
+        event_hash=compute_audit_event_hash(
+            event_id=event_id, project_id=project_id, actor_id=actor_id, actor_role=actor_role,
+            action=action, resource_type=resource_type, resource_id=resource_id,
+            reason=reason, metadata=safe_metadata, created_at=created_at,
+        ),
     )
     session.add(event)
     session.flush()
