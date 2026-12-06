@@ -23,7 +23,7 @@ ROLE_FIXTURES = [
     {"role": "analyst", "username": "local-analyst", "projectId": "SYNTHETIC-PROJECT", "canImport": False, "allowedCapabilityCount": 2, "heroAction": "查看收件"},
     {"role": "pi", "username": "local-pi", "projectId": "SYNTHETIC-PROJECT", "canImport": False, "allowedCapabilityCount": 4, "heroAction": "查看收件"},
     {"role": "qc_reviewer", "username": "local-qc-reviewer", "projectId": "SYNTHETIC-PROJECT", "canImport": True, "allowedCapabilityCount": 3, "heroAction": "開始收件"},
-    {"role": "system_admin", "username": "local-system-admin", "projectId": "SYNTHETIC-PROJECT", "canImport": True, "allowedCapabilityCount": 5, "heroAction": "開始收件"},
+    {"role": "system_admin", "username": "local-system-admin", "projectId": "SYNTHETIC-PROJECT", "canImport": True, "allowedCapabilityCount": 6, "heroAction": "開始收件"},
 ]
 
 
