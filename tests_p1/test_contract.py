@@ -33,6 +33,9 @@ def test_manual_csv_and_plotly_contract():
     submit = client.post(f"/api/v1/imports/{import_id}/submit", json={"acknowledge_preview": True}, headers=HEADERS)
     assert submit.status_code == 200, submit.text
     assert submit.json()["counts"]["accepted"] == 4
+    dashboard = client.get("/api/v1/dashboard", headers=HEADERS)
+    assert dashboard.status_code == 200
+    assert any(item["id"] == import_id and item["filename"] == "observations.csv" for item in dashboard.json()["imports"])
     plot = client.get("/api/v1/observations/series?variable_code=salinity&farm_id=SYN-FARM-01", headers=HEADERS)
     assert plot.status_code == 200
     assert plot.json()["points"] == 2
@@ -113,6 +116,9 @@ def test_conflicting_iot_replay_isolated_and_freeze_creates_queued_job():
     frozen = client.post("/api/v1/snapshots/freeze", json={"import_ids": [import_id], "name": "P1 synthetic freeze", "approval_note": "Independent PI review of synthetic intake."}, headers=pi)
     assert frozen.status_code == 200, frozen.text
     snapshot_id = frozen.json()["snapshot"]["id"]
+    snapshots = client.get("/api/v1/snapshots", headers=pi)
+    assert snapshots.status_code == 200
+    assert any(item["id"] == snapshot_id and item["manifest_json"]["counts"]["observations"] == 1 for item in snapshots.json())
     job = client.post("/api/v1/analysis-jobs", json={"snapshot_id": snapshot_id, "job_type": "biostatistics", "idempotency_key": "p1-job-freeze-1", "parameters": {"engine_mode": "fixture"}}, headers={**HEADERS, "X-Role": "analyst"})
     assert job.status_code == 202
     assert job.json()["job"]["status"] == "QUEUED"

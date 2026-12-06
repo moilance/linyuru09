@@ -15,6 +15,10 @@ type FigurePayload = { figure: any; points: number; variable_code: string; no_da
 type ImportBatch = { id: string; status: string; created_at: string; filename?: string; farm_id?: string | null; pond_id?: string | null; cycle_id?: string | null; created_by?: string; submitted_by?: string | null; submitted_at?: string | null; duplicate_of?: string | null; mapping_version?: string; qc_summary_json?: Record<string, number | string> }
 type ImportDetail = { import: ImportBatch; artifact: { id: string; filename: string; file_type: string; sha256: string; size_bytes: number; received_at: string; received_by: string; source_type: string }; source_provenance: { source_id: string; sha256: string; received_at: string; received_by: string; mapping_version: string; original_retained_read_only: boolean }; preflight?: { status: string; duplicate_of?: string | null; formula_cells?: string[]; macro_present?: boolean }; counts?: Record<string, number> }
 type ImportResponse = ImportDetail
+type SnapshotItem = { id: string; project_id: string; name: string; created_by: string; created_at: string; status: string; manifest_json: { import_ids?: string[]; observation_ids?: string[]; counts?: { observations?: number }; approval_note?: string }; manifest_sha256: string }
+type JobType = 'biostatistics' | 'evolution' | 'ml'
+type FreezePayload = { import_ids: string[]; name: string; approval_note: string }
+type AnalysisJobPayload = { snapshot_id: string; job_type: JobType; idempotency_key: string; parameters: Record<string, unknown> }
 type ResearchJob = { id: string; status: string; job_type: string; created_at: string; claimed_at?: string | null; heartbeat_at?: string | null; result_json?: Record<string, unknown> | null }
 type ModelCard = { cohort: string; tier: string; model_type?: string; train_n?: number; selected_C?: number; feature_count?: number; features?: string[]; data_origin?: string }
 type ResearchMetric = { cohort: string; partition: string; tier: string; n?: number; events?: number; brier?: number; auc?: number; ap?: number; log_loss?: number; origin?: string }
@@ -79,7 +83,38 @@ function formatGateValue(value: unknown): string {
   return String(value)
 }
 
-function ResearchWorkspace({ jobs, research, releaseGate, loading, onRefresh, userRole, onReview, onDownload, onCreateRevision }: { jobs: ResearchJob[]; research: ResearchResult | null; releaseGate: ReleaseGate | null; loading: boolean; onRefresh: () => void; userRole: string; onReview: (decision: 'APPROVE' | 'RETURN', reason: string) => Promise<void>; onDownload: (format: 'csv' | 'pdf') => Promise<void>; onCreateRevision: (reason: string) => Promise<void> }) {
+function ResearchPreparationPanel({ imports, snapshots, canFreeze, canJobs, loading, onFreeze, onCreateJob }: { imports: ImportBatch[]; snapshots: SnapshotItem[]; canFreeze: boolean; canJobs: boolean; loading: boolean; onFreeze: (payload: FreezePayload) => Promise<SnapshotItem | null>; onCreateJob: (payload: AnalysisJobPayload) => Promise<void> }) {
+  const [selectedImportIds, setSelectedImportIds] = useState<string[]>([])
+  const [snapshotName, setSnapshotName] = useState('P12 synthetic research snapshot')
+  const [approvalNote, setApprovalNote] = useState('Independent local review of QC-passed synthetic observations.')
+  const [selectedSnapshotId, setSelectedSnapshotId] = useState('')
+  const [jobType, setJobType] = useState<JobType>('biostatistics')
+  const eligibleImports = imports.filter((item) => item.status === 'QC_PASS')
+
+  useEffect(() => {
+    if (!selectedSnapshotId && snapshots[0]) setSelectedSnapshotId(snapshots[0].id)
+  }, [selectedSnapshotId, snapshots])
+
+  const toggleImport = (importId: string) => {
+    setSelectedImportIds((current) => current.includes(importId) ? current.filter((id) => id !== importId) : [...current, importId])
+  }
+
+  const freeze = async () => {
+    if (!canFreeze || selectedImportIds.length === 0 || snapshotName.trim().length < 1 || approvalNote.trim().length < 10) return
+    const frozen = await onFreeze({ import_ids: selectedImportIds, name: snapshotName.trim(), approval_note: approvalNote.trim() })
+    if (frozen) setSelectedSnapshotId(frozen.id)
+    setSelectedImportIds([])
+  }
+
+  const createJob = async () => {
+    if (!canJobs || !selectedSnapshotId) return
+    await onCreateJob({ snapshot_id: selectedSnapshotId, job_type: jobType, idempotency_key: `p12-ui-${selectedSnapshotId}-${jobType}-${Date.now()}`, parameters: { engine_mode: 'fixture', stage: 'P12_LOCAL_PREPARATION' } })
+  }
+
+  return <section className="panel research-preparation-panel" aria-label="研究準備"><div className="panel-head"><div><div className="panel-kicker">P12 / RESEARCH PREPARATION</div><h3>研究資料準備</h3></div><span className="source-badge">{snapshots.length} snapshots</span></div><div className="prep-grid"><div className="prep-column"><div className="prep-section-head"><strong>1. 選擇 QC_PASS 批次</strong><span>{eligibleImports.length} eligible</span></div>{eligibleImports.length ? <div className="prep-import-list">{eligibleImports.slice(0, 20).map((item) => <label className="prep-import-row" key={item.id}><input type="checkbox" value={item.id} checked={selectedImportIds.includes(item.id)} disabled={!canFreeze || loading} onChange={() => toggleImport(item.id)} /><span><strong>{item.filename ?? item.id}</strong><small>{item.id} · {Object.entries(item.qc_summary_json ?? {}).map(([key, value]) => `${key} ${value}`).join(' · ')}</small></span><ImportStatus status={item.status} /></label>)}</div> : <div className="empty">目前沒有可凍結的 QC_PASS 批次。</div>}<label className="prep-field">Snapshot 名稱<input id="snapshot-name" value={snapshotName} disabled={!canFreeze || loading} onChange={(event) => setSnapshotName(event.target.value)} /></label><label className="prep-field">獨立核准備註<textarea id="snapshot-note" value={approvalNote} disabled={!canFreeze || loading} minLength={10} rows={2} onChange={(event) => setApprovalNote(event.target.value)} /></label><button className="button-secondary" disabled={!canFreeze || loading || selectedImportIds.length === 0 || approvalNote.trim().length < 10} onClick={() => void freeze()}>{loading ? '處理中…' : '建立 FROZEN snapshot'}</button>{!canFreeze && <div className="permission-lock">目前角色沒有 freeze 權限；只有合適的審查角色可以建立研究 snapshot。</div>}</div><div className="prep-column"><div className="prep-section-head"><strong>2. 送入背景研究工作</strong><span>{canJobs ? 'jobs enabled' : 'read only'}</span></div>{snapshots.length ? <><label className="prep-field">研究 snapshot<select id="job-snapshot" value={selectedSnapshotId} disabled={!canJobs || loading} onChange={(event) => setSelectedSnapshotId(event.target.value)}>{snapshots.map((snapshot) => <option value={snapshot.id} key={snapshot.id}>{snapshot.name} · {snapshot.id}</option>)}</select></label><div className="snapshot-summary">{snapshots.filter((snapshot) => snapshot.id === selectedSnapshotId).map((snapshot) => <div key={snapshot.id}><span>MANIFEST</span><strong>{snapshot.manifest_json.counts?.observations ?? 0} observations</strong><small>{snapshot.manifest_sha256}</small><small>created by {snapshot.created_by} · {snapshot.status}</small></div>)}</div><label className="prep-field">研究工作類型<select id="job-type" value={jobType} disabled={!canJobs || loading} onChange={(event) => setJobType(event.target.value as JobType)}><option value="biostatistics">生物統計</option><option value="evolution">演變模型</option><option value="ml">機器學習</option></select></label><button className="button-primary" disabled={!canJobs || loading || !selectedSnapshotId} onClick={() => void createJob()}>送入背景研究工作</button></> : <div className="empty">先建立 FROZEN snapshot，才可送入背景工作。</div>}{!canJobs && <div className="permission-lock">目前角色沒有 jobs 權限；此頁僅可查看研究狀態。</div>}<div className="lock-note">工作只會寫入 durable queue，由獨立 worker 取用；HTTP request 不直接執行科研引擎。合成資料仍維持 LOCKED。</div></div></div></section>
+}
+
+function ResearchWorkspace({ jobs, research, releaseGate, imports, snapshots, canFreeze, canJobs, loading, onRefresh, userRole, onReview, onDownload, onCreateRevision, onFreeze, onCreateJob }: { jobs: ResearchJob[]; research: ResearchResult | null; releaseGate: ReleaseGate | null; imports: ImportBatch[]; snapshots: SnapshotItem[]; canFreeze: boolean; canJobs: boolean; loading: boolean; onRefresh: () => void; userRole: string; onReview: (decision: 'APPROVE' | 'RETURN', reason: string) => Promise<void>; onDownload: (format: 'csv' | 'pdf') => Promise<void>; onCreateRevision: (reason: string) => Promise<void>; onFreeze: (payload: FreezePayload) => Promise<SnapshotItem | null>; onCreateJob: (payload: AnalysisJobPayload) => Promise<void> }) {
   const latestJob = jobs[0]
   const verified = research?.status === 'SUCCEEDED'
   const report = research?.report ?? {}
@@ -91,6 +126,8 @@ function ResearchWorkspace({ jobs, research, releaseGate, loading, onRefresh, us
       <section className="research-hero"><div><div className="kicker">P2 / VERIFIED RESEARCH OUTPUT</div><h2>研究輸出狀態</h2><p>背景 worker、verifier、model card 與 Plotly 結果均由研究 API 回傳，依 job 與 artifact 狀態呈現。</p></div><div className={`release-seal ${verified ? 'is-verified' : 'is-pending'}`}><span>RELEASE STATE</span><strong>{research?.scientific_release ? 'RELEASED' : 'LOCKED'}</strong><small>{research?.origin ?? '等待研究工作'}</small></div></section>
 
       <section className="research-status-grid" aria-label="研究工作狀態"><article className="panel research-status-panel"><div className="panel-head"><div><div className="panel-kicker">JOB CONTROL</div><h3>背景工作狀態</h3></div><button className="button-outline" onClick={onRefresh} disabled={loading}>{loading ? '讀取中…' : '重新整理'}</button></div>{latestJob ? <div className="job-detail"><div className="job-line"><span>最新工作</span><strong>{latestJob.id}</strong><span className={`state-chip state-${latestJob.status.toLowerCase()}`}>{latestJob.status}</span></div><div className="job-meta"><span>類型 <b>{latestJob.job_type}</b></span><span>建立 <b>{formatDate(latestJob.created_at)}</b></span><span>claim <b>{formatDate(latestJob.claimed_at)}</b></span></div></div> : <div className="empty research-empty">尚無分析工作。先從已凍結 snapshot 建立 job，再由獨立 worker 執行。</div>}</article><article className="panel verification-panel"><div className="panel-kicker">VERIFIER STATE</div><h3>{verified ? '輸出驗證已完成' : '等待可驗證輸出'}</h3><div className="verification-list"><div><span>DATABASE</span><strong>{String(verification.database_integrity ?? '—')}</strong></div><div><span>RECONSTRUCTION ERROR</span><strong>{typeof verification.max_absolute_probability_reconstruction_error === 'number' ? verification.max_absolute_probability_reconstruction_error.toExponential(2) : '—'}</strong></div><div><span>CHECKED FILES</span><strong>{String(verification.checked_output_files ?? '—')}</strong></div></div></article></section>
+
+      <ResearchPreparationPanel imports={imports} snapshots={snapshots} canFreeze={canFreeze} canJobs={canJobs} loading={loading} onFreeze={onFreeze} onCreateJob={onCreateJob} />
 
       {releaseGate && <ReleaseGatePanel gate={releaseGate} />}
 
@@ -155,6 +192,7 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
   const can = (capability: Capability) => hasCapability(user.role, capability)
   const [active, setActive] = useState('總覽')
   const [dashboard, setDashboard] = useState<Dashboard | null>(null)
+  const [snapshots, setSnapshots] = useState<SnapshotItem[]>([])
   const [figure, setFigure] = useState<FigurePayload | null>(null)
   const [variable, setVariable] = useState('salinity')
   const [file, setFile] = useState<File | null>(null)
@@ -172,8 +210,9 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
   const refresh = async () => {
     setResearchLoading(true)
     try {
-      const [nextDashboard, nextJobs, nextOperations, nextNotifications] = await Promise.all([api<Dashboard>('/api/v1/dashboard'), api<ResearchJob[]>('/api/v1/analysis-jobs'), api<OperationsStatus>('/api/v1/operations/status'), api<NotificationResponse>('/api/v1/notifications')])
+      const [nextDashboard, nextSnapshots, nextJobs, nextOperations, nextNotifications] = await Promise.all([api<Dashboard>('/api/v1/dashboard'), api<SnapshotItem[]>('/api/v1/snapshots'), api<ResearchJob[]>('/api/v1/analysis-jobs'), api<OperationsStatus>('/api/v1/operations/status'), api<NotificationResponse>('/api/v1/notifications')])
       setDashboard(nextDashboard)
+      setSnapshots(nextSnapshots)
       setJobs(nextJobs)
       setOperations(nextOperations)
       setNotifications(nextNotifications)
@@ -250,6 +289,27 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
     } catch (error) { setMessage((error as Error).message) } finally { setBusy(false) }
   }
 
+  const freezeSnapshot = async (payload: FreezePayload): Promise<SnapshotItem | null> => {
+    if (!can('freeze')) { setMessage(`角色 ${user.role} 沒有 freeze 權限。`); return null }
+    setBusy(true)
+    try {
+      const result = await api<{ snapshot: SnapshotItem }>('/api/v1/snapshots/freeze', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+      setMessage(`研究 snapshot 已凍結：${result.snapshot.id}；release state 仍為 LOCKED。`)
+      await refresh()
+      return result.snapshot
+    } catch (error) { setMessage((error as Error).message); return null } finally { setBusy(false) }
+  }
+
+  const createAnalysisJob = async (payload: AnalysisJobPayload) => {
+    if (!can('jobs')) { setMessage(`角色 ${user.role} 沒有 jobs 權限。`); return }
+    setBusy(true)
+    try {
+      const result = await api<{ job: ResearchJob; worker: string }>('/api/v1/analysis-jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+      setMessage(`研究工作已入列：${result.job.status} · ${result.worker}；release state 仍為 LOCKED。`)
+      await refresh()
+    } catch (error) { setMessage((error as Error).message) } finally { setBusy(false) }
+  }
+
   const submitReview = async (decision: 'APPROVE' | 'RETURN', reason: string) => {
     if (user.role !== 'pi') { setMessage('只有 PI 可以提交研究審查決策。'); return }
     if (!research) return
@@ -319,7 +379,7 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
           <div className="header-status"><span className="status-dot" />{statusLabel}<span className="auth-identity">{user.role} · {user.projectId}</span><button className="icon-button" title="重新整理" onClick={() => refresh().catch((error: Error) => setMessage(error.message))}>↻</button><button className="logout-button" onClick={() => { void logout() }}>登出</button></div>
         </header>
         {message && <div className="notice" role="status">{message}<button onClick={() => setMessage('')} aria-label="關閉訊息">×</button></div>}
-        {active === '資料收件' ? <div className="content"><IntakeWorkspace dashboard={dashboard} canImport={can('import')} userRole={user.role} file={file} onFileChange={setFile} preflight={preflight} busy={busy} onPreflight={submitImport} onSubmit={confirmImport} onIoT={sendSyntheticIoT} onSelectImport={selectImport} selectedImport={selectedImport} /></div> : active === '品質管理' ? <div className="content"><QualityWorkspace dashboard={dashboard} selectedImport={selectedImport} onSelectImport={selectImport} /></div> : active === '時間序列' ? <div className="content"><TimeSeriesWorkspace figure={figure} variable={variable} onVariableChange={setVariable} loading={researchLoading} /></div> : active === '研究工作' ? <div className="content"><ResearchWorkspace jobs={jobs} research={research} releaseGate={releaseGate} loading={researchLoading} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} userRole={user.role} onReview={submitReview} onDownload={downloadResearch} onCreateRevision={createRevision} /></div> : active === '通知中心' ? <div className="content"><NotificationsWorkspace notifications={notifications.notifications} unreadCount={notifications.unread_count} loading={researchLoading} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} onRead={(id) => { api(`/api/v1/notifications/${id}/read`, { method: 'POST' }).then(() => refresh()).catch((error: Error) => setMessage(error.message)) }} onOpenResearch={() => setActive('研究工作')} /></div> : active === '運維驗收' ? <div className="content"><OperationsWorkspace operations={operations} loading={researchLoading} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} /></div> : <div className="content">
+        {active === '資料收件' ? <div className="content"><IntakeWorkspace dashboard={dashboard} canImport={can('import')} userRole={user.role} file={file} onFileChange={setFile} preflight={preflight} busy={busy} onPreflight={submitImport} onSubmit={confirmImport} onIoT={sendSyntheticIoT} onSelectImport={selectImport} selectedImport={selectedImport} /></div> : active === '品質管理' ? <div className="content"><QualityWorkspace dashboard={dashboard} selectedImport={selectedImport} onSelectImport={selectImport} /></div> : active === '時間序列' ? <div className="content"><TimeSeriesWorkspace figure={figure} variable={variable} onVariableChange={setVariable} loading={researchLoading} /></div> : active === '研究工作' ? <div className="content"><ResearchWorkspace jobs={jobs} research={research} releaseGate={releaseGate} imports={dashboard?.imports ?? []} snapshots={snapshots} canFreeze={can('freeze')} canJobs={can('jobs')} loading={researchLoading || busy} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} userRole={user.role} onReview={submitReview} onDownload={downloadResearch} onCreateRevision={createRevision} onFreeze={freezeSnapshot} onCreateJob={createAnalysisJob} /></div> : active === '通知中心' ? <div className="content"><NotificationsWorkspace notifications={notifications.notifications} unreadCount={notifications.unread_count} loading={researchLoading} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} onRead={(id) => { api(`/api/v1/notifications/${id}/read`, { method: 'POST' }).then(() => refresh()).catch((error: Error) => setMessage(error.message)) }} onOpenResearch={() => setActive('研究工作')} /></div> : active === '運維驗收' ? <div className="content"><OperationsWorkspace operations={operations} loading={researchLoading} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} /></div> : <div className="content">
           <section className="hero-grid">
             <div className="hero-copy"><div className="kicker">P0 → P1 / DATA TRUST LAYER</div><h2>資料收件與品質狀態</h2><p>人工檔案與虛構設備共用同一份資料契約；平台回傳來源、時間、單位、品質與研究工作狀態。</p><div className="hero-actions"><button className="button-primary" title={can('import') ? '前往資料收件' : '目前角色沒有寫入權限，將以唯讀模式查看'} onClick={() => setActive('資料收件')}>{can('import') ? '開始收件' : '查看收件'} <span>↗</span></button><button className="button-quiet" title="查看目前可見品質狀態" onClick={() => setActive('品質管理')}>查看品質狀態</button></div></div>
             <div className="hero-stamp"><div className="stamp-ring"><strong>P2</strong><span>OUTPUT<br />LOCKED</span></div><p>synthetic fixture<br />verified by API</p></div>
