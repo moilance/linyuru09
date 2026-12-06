@@ -466,6 +466,16 @@ button:disabled { cursor: not-allowed; }
 .readiness-reasons strong { color: var(--ink-strong); font-size: 11px; }
 .readiness-reasons small, .readiness-clear { color: var(--muted-strong); font-size: 10px; line-height: 1.6; }
 .readiness-clear { margin: 0 24px 18px; padding: 10px 12px; border: 1px solid #b9ded1; border-radius: var(--radius-sm); background: var(--accent-soft); }
+.quality-analytics-panel { overflow: hidden; padding-bottom: 22px; }
+.quality-analytics-metrics { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 10px; padding: 0 24px 18px; }
+.quality-analytics-metrics div { min-width: 0; border: 1px solid var(--line); border-radius: var(--radius-md); background: var(--paper-soft); padding: 13px; }
+.quality-analytics-metrics span { color: var(--muted); font-size: 9px; letter-spacing: .06em; }
+.quality-analytics-metrics strong { display: block; margin-top: 7px; color: var(--ink-strong); font-size: 22px; }
+.quality-analytics-chart { height: 300px; padding: 0 18px; }
+.quality-variable-list { display: grid; gap: 0; margin: 0 24px; }
+.quality-variable-list div { display: flex; justify-content: space-between; gap: 12px; border-top: 1px solid var(--line); padding: 11px 0; }
+.quality-variable-list strong { color: var(--ink-strong); font-size: 11px; }
+.quality-variable-list span { color: var(--muted); font-size: 10px; text-align: right; }
 .qc-review-actions { display: grid; gap: 8px; margin: 18px 24px 0; padding-top: 16px; border-top: 1px solid var(--line); }
 .qc-review-actions h4 { margin: 3px 0 0; color: var(--ink-strong); font-size: 15px; }
 .qc-review-actions > label { color: var(--muted-strong); font-size: 10px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
@@ -595,6 +605,11 @@ button:active { transform: translateY(1px); }
   .audit-empty { padding-left: 18px; padding-right: 18px; }
   .audit-note { margin-left: 18px; margin-right: 18px; }
   .ops-metric-row { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-left: 18px; padding-right: 18px; }
+  .quality-analytics-metrics { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-left: 18px; padding-right: 18px; }
+  .quality-analytics-chart { height: 280px; padding-left: 8px; padding-right: 8px; }
+  .quality-variable-list { margin-left: 18px; margin-right: 18px; }
+  .quality-variable-list div { display: grid; gap: 4px; }
+  .quality-variable-list span { text-align: left; }
   .operations-list { padding-left: 18px; padding-right: 18px; }
   .operations-list div { grid-template-columns: 120px minmax(0, 1fr) auto; }
   .ops-detail { margin-left: 18px; margin-right: 18px; }

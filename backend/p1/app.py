@@ -512,6 +512,66 @@ def observation_series(
     return {"figure": fig.to_plotly_json(), "points": len(rows), "variable_code": variable_code, "source": "PostgreSQL observation query", "no_data_is_not_zero": True}
 
 
+@app.get("/api/v1/observations/quality-summary")
+def observation_quality_summary(
+    farm_id: Optional[str] = Query(default=None),
+    principal: Principal = Depends(get_principal),
+    session: Session = Depends(db_session),
+) -> dict[str, Any]:
+    """Return API-derived observation QC, missing-value, source and Plotly summaries."""
+    require(principal, "read")
+    if principal.farm_id and farm_id is None:
+        farm_id = principal.farm_id
+    _scope(principal, principal.project_id, farm_id)
+    query = select(Observation).where(Observation.project_id == principal.project_id)
+    if farm_id:
+        query = query.where(Observation.farm_id == farm_id)
+    rows = list(session.scalars(query.limit(10000)))
+    statuses = ("PASS", "REVIEW", "REJECT")
+    status_counts = {status: sum(1 for row in rows if row.qc_status == status) for status in statuses}
+    variable_codes = sorted({row.variable_code for row in rows})
+    source_counts: dict[str, int] = {}
+    missing_values = 0
+    variable_summary: list[dict[str, Any]] = []
+    for variable in variable_codes:
+        variable_rows = [row for row in rows if row.variable_code == variable]
+        variable_summary.append({
+            "variable_code": variable,
+            "observations": len(variable_rows),
+            "missing_values": sum(1 for row in variable_rows if row.value is None),
+            "qc": {status: sum(1 for row in variable_rows if row.qc_status == status) for status in statuses},
+        })
+    for row in rows:
+        source_counts[row.source_type] = source_counts.get(row.source_type, 0) + 1
+        missing_values += int(row.value is None)
+    figure = go.Figure()
+    for status in statuses:
+        figure.add_trace(go.Bar(
+            name=status,
+            x=variable_codes,
+            y=[sum(1 for row in rows if row.variable_code == variable and row.qc_status == status) for variable in variable_codes],
+        ))
+    figure.update_layout(
+        template="plotly_white", barmode="stack", title="觀測資料 QC 分布", xaxis_title="variable_code",
+        yaxis_title="observations", margin=dict(l=48, r=24, t=56, b=48), legend_title="QC status",
+    )
+    return {
+        "scope": principal.project_id,
+        "farm_id": farm_id,
+        "observations_total": len(rows),
+        "missing_values": missing_values,
+        "qc_status_counts": status_counts,
+        "source_type_counts": source_counts,
+        "variables": variable_summary,
+        "figure": figure.to_plotly_json(),
+        "source": "PostgreSQL observation query",
+        "no_data_is_not_zero": True,
+        "release_state": "LOCKED",
+        "scientific_release": False,
+        "prediction_release": False,
+    }
+
+
 @app.post("/api/v1/snapshots/freeze")
 def freeze_snapshot(request: FreezeRequest, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> dict[str, Any]:
     require(principal, "freeze")
