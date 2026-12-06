@@ -289,6 +289,6 @@ export function useAuth(): AuthContextValue {
 }
 
 export function AuthScreen({ status, error, onLogin }: { status: AuthStatus; error: string; onLogin: () => void }) {
-  return <main className="auth-shell"><section className="auth-card"><div className="brand-mark">AQ<span>·</span>LAB</div><div className="kicker">本機測試環境</div><h1>登入研究平台</h1><p>使用本機帳號進入研究資料與分析工作區。</p>{error && <div className="auth-error" role="alert">{error}</div>}<button className="button-primary auth-button" onClick={onLogin} disabled={status === 'loading'}>{status === 'loading' ? '連線檢查中…' : '登入研究平台 ↗'}</button><div className="auth-meta"><span>issuer</span><code>{issuer}</code><span>audience</span><code>{clientId}</code></div><div className="lock-note">本機測試資料 · 研究結果鎖定</div></section></main>
+  return <main className="auth-shell"><section className="auth-card"><div className="brand-mark">AQ<span>·</span>LAB</div><div className="kicker">本機測試環境</div><h1>登入研究平台</h1><p>研究資料與分析工作區</p>{error && <div className="auth-error" role="alert">{error}</div>}<button className="button-primary auth-button" onClick={onLogin} disabled={status === 'loading'}>{status === 'loading' ? '連線檢查中…' : '登入研究平台 ↗'}</button><div className="auth-meta"><span>issuer</span><code>{issuer}</code><span>audience</span><code>{clientId}</code></div><div className="lock-note">本機測試資料 · 研究結果鎖定</div></section></main>
 }
 
