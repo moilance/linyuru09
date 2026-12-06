@@ -934,6 +934,71 @@ def compare_research_runs(
     }
 
 
+@app.get("/api/v1/analysis-jobs/{job_id}/provenance")
+def get_analysis_provenance(job_id: str, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> dict[str, Any]:
+    """Return a redacted, project-scoped reproducibility dossier for one job."""
+    require(principal, "read")
+    job = session.get(AnalysisJob, job_id)
+    if job is None or job.project_id != principal.project_id:
+        raise HTTPException(status_code=404, detail="找不到研究工作或不在目前 project scope。")
+    result = job.result_json or {}
+    if result and (result.get("origin") != "SYNTHETIC_ONLY" or result.get("scientific_release") is not False or result.get("prediction_release") is not False):
+        raise HTTPException(status_code=409, detail="研究輸出未符合 SYNTHETIC_ONLY release lock。")
+    snapshot = session.get(Snapshot, job.snapshot_id)
+    if snapshot is None or snapshot.project_id != principal.project_id:
+        raise HTTPException(status_code=409, detail="研究工作缺少 project-scoped snapshot。")
+    manifest = snapshot.manifest_json or {}
+    import_ids = list(manifest.get("import_ids", []))
+    imports = list(session.scalars(select(ImportBatch).where(ImportBatch.project_id == principal.project_id, ImportBatch.id.in_(import_ids)))) if import_ids else []
+    artifacts = {artifact.id: artifact for artifact in session.scalars(select(Artifact).where(Artifact.project_id == principal.project_id, Artifact.id.in_([item.artifact_id for item in imports])))} if imports else {}
+    source_rows = [
+        {
+            "import_id": item.id,
+            "status": item.status,
+            "mapping_version": item.mapping_version,
+            "artifact_id": item.artifact_id,
+            "filename": artifacts[item.artifact_id].filename if item.artifact_id in artifacts else None,
+            "sha256": artifacts[item.artifact_id].sha256 if item.artifact_id in artifacts else None,
+            "received_at": artifacts[item.artifact_id].received_at if item.artifact_id in artifacts else None,
+        }
+        for item in imports
+    ]
+    lifecycle_events = list(
+        session.scalars(
+            select(AuditEvent)
+            .where(AuditEvent.project_id == principal.project_id, AuditEvent.resource_type == "analysis_job", AuditEvent.resource_id == job.id)
+            .order_by(AuditEvent.created_at.asc(), AuditEvent.id.asc())
+        )
+    )
+    reviews = list(session.scalars(select(ReviewDecision).where(ReviewDecision.project_id == principal.project_id, ReviewDecision.job_id == job.id).order_by(ReviewDecision.created_at.asc())))
+    verification = result.get("verification", {})
+    return {
+        "job": {"id": job.id, "status": job.status, "job_type": job.job_type, "created_by": job.created_by, "created_at": job.created_at, "snapshot_id": job.snapshot_id},
+        "snapshot": {
+            "id": snapshot.id, "name": snapshot.name, "status": snapshot.status, "created_by": snapshot.created_by,
+            "created_at": snapshot.created_at, "manifest_sha256": snapshot.manifest_sha256,
+            "import_ids": import_ids, "observation_count": (manifest.get("counts") or {}).get("observations", len(manifest.get("observation_ids", []))),
+        },
+        "sources": source_rows,
+        "output": {
+            "origin": result.get("origin", "SYNTHETIC_ONLY"), "artifact_root": result.get("artifact_root"),
+            "engine_entrypoint": result.get("engine_entrypoint"), "metrics_count": len(result.get("metrics", [])),
+            "model_card_count": len(result.get("model_cards", [])), "verification_status": "VERIFIED" if verification.get("database_integrity") in {True, "ok"} else "CHECK",
+            "verification": verification,
+        },
+        "lifecycle": {
+            "event_count": len(lifecycle_events),
+            "events": [{"id": event.id, "action": event.action, "actor_role": event.actor_role, "created_at": event.created_at, "event_hash": event.event_hash} for event in lifecycle_events],
+        },
+        "reviews": [{"id": item.id, "decision": item.decision, "reviewer_role": item.reviewer_role, "created_at": item.created_at, "result_hash": item.result_hash} for item in reviews],
+        "scope": principal.project_id,
+        "source": "snapshot manifest + source artifact index + verified research output",
+        "release_state": "LOCKED",
+        "scientific_release": False,
+        "prediction_release": False,
+    }
+
+
 def _reviewable_job(job_id: str, principal: Principal, session: Session) -> tuple[AnalysisJob, dict[str, Any], Optional[ReviewDecision]]:
     require(principal, "read")
     job = session.get(AnalysisJob, job_id)
