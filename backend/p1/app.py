@@ -20,7 +20,7 @@ from .db import AnalysisJob, Artifact, Cycle, Device, Farm, ImportBatch, JobOutb
 from .exports import build_csv, build_pdf
 from .importer import build_import_status, inspect_artifact, normalize_iot_event, persist_records, preflight_frame, standardize_frame
 from ..p3_dispatch import dispatch_pending_once, enqueue_job
-from ..p3_celery import celery_available
+from ..p3_celery import broker_connected, celery_available
 from ..p4_observability import CONTENT_TYPE_LATEST, METRICS_AVAILABLE, generate_latest, new_request_id, observe_request
 from ..p7_release_gate import evaluate_release_gate
 
@@ -103,7 +103,7 @@ def health(session: Session = Depends(db_session)) -> dict[str, Any]:
         "database_mode": "postgresql" if settings.database_url.startswith("postgres") else "sqlite-test-fallback",
         "synthetic_mode": settings.synthetic_mode, "seed_project": project.id if project else None,
         "worker": {
-            "celery_connected": False,
+            "celery_connected": broker_connected(),
             "celery_dependency_available": celery_available(),
             "broker_configured": bool(settings.celery_broker_url),
             "outbox_enabled": True,

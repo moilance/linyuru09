@@ -48,6 +48,18 @@ def celery_available() -> bool:
     return celery_app is not None
 
 
+def broker_connected() -> bool:
+    """Probe the configured broker without sending a task or enabling eager mode."""
+    if celery_app is None or not settings.celery_broker_url:
+        return False
+    try:
+        with celery_app.connection_for_read() as connection:
+            connection.ensure_connection(max_retries=0, timeout=2)
+        return True
+    except Exception:
+        return False
+
+
 def dispatch_task(job_id: str, *, task_id: Optional[str] = None, queue: str = "aqua-research") -> str:
     if celery_app is None:
         raise RuntimeError("Celery 套件未安裝；工作已保留於 database outbox。")
