@@ -257,6 +257,23 @@ class ReviewDecision(Base):
     result_hash: Mapped[str] = mapped_column(String(64), nullable=False)
 
 
+class AuditEvent(Base):
+    """Append-only, project-scoped record of sensitive platform actions."""
+
+    __tablename__ = "audit_events"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    actor_id: Mapped[str] = mapped_column(String(120), nullable=False)
+    actor_role: Mapped[str] = mapped_column(String(40), nullable=False)
+    action: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    resource_type: Mapped[str] = mapped_column(String(80), nullable=False)
+    resource_id: Mapped[str] = mapped_column(String(160), nullable=False)
+    reason: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
+    metadata_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False, index=True)
+    event_hash: Mapped[str] = mapped_column(String(64), nullable=False)
+
+
 def _engine():
     kwargs: dict[str, Any] = {"future": True, "pool_pre_ping": True}
     if settings.database_url.startswith("sqlite"):
@@ -364,4 +381,43 @@ def create_notification(
     session.add(notification)
     session.flush()
     return notification
+
+
+def record_audit_event(
+    session: Session,
+    *,
+    project_id: str,
+    actor_id: str,
+    actor_role: str,
+    action: str,
+    resource_type: str,
+    resource_id: str,
+    reason: Optional[str] = None,
+    metadata: Optional[dict[str, Any]] = None,
+) -> AuditEvent:
+    """Write a redacted, hash-linked audit event in the same transaction as its action."""
+    safe_metadata = metadata or {}
+    event_id = new_id("audit")
+    created_at = now_iso()
+    digest_payload = {
+        "id": event_id,
+        "project_id": project_id,
+        "actor_id": actor_id,
+        "actor_role": actor_role,
+        "action": action,
+        "resource_type": resource_type,
+        "resource_id": resource_id,
+        "reason": reason,
+        "metadata": safe_metadata,
+        "created_at": created_at,
+    }
+    event = AuditEvent(
+        id=event_id, project_id=project_id, actor_id=actor_id, actor_role=actor_role,
+        action=action, resource_type=resource_type, resource_id=resource_id,
+        reason=reason, metadata_json=safe_metadata, created_at=created_at,
+        event_hash=json_hash(digest_payload),
+    )
+    session.add(event)
+    session.flush()
+    return event
 
