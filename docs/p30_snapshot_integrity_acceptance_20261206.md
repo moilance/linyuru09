@@ -19,7 +19,7 @@
 - P30 targeted backend：2 passed，2 warnings。
 - frontend unit：5 passed；production build 成功（Vite 6.4.6）。
 - 全量 backend regression：213 passed，26 warnings，80.50s。
-- GitHub Actions：待完成。
+- GitHub Actions #283：成功；backend/API negative tests、frontend unit/build、Keycloak、OIDC API 與 18/18 browser E2E 均通過。
 
 ## 放行判定
 
