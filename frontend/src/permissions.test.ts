@@ -13,6 +13,8 @@ describe('role capability matrix', () => {
     expect(capabilitiesForRole('analyst')).toEqual(['read', 'jobs'])
     expect(capabilitiesForRole('pi')).toEqual(['read', 'qc', 'jobs', 'freeze'])
     expect(hasCapability('pi', 'freeze')).toBe(true)
+    expect(capabilitiesForRole('system_admin')).toContain('admin')
+    expect(hasCapability('system_admin', 'admin')).toBe(true)
   })
 
   it('fails closed for unknown roles', () => {
