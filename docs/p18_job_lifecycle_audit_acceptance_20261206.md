@@ -32,3 +32,5 @@ PYTHONPATH=. .venv/bin/python -m pytest -q tests tests_p1 tests_p2 tests_p3 test
 ```
 
 研究計算結果仍由原始 allow-listed engine 產生；P18 只補足工作程序狀態的可追溯性，不能把工作成功或 audit PASS 解讀為科研結果有效或正式發布資格。
+
+P18 已於 PR #20 合併至 `main`；P19 將把相同的 job-scoped lifecycle audit 以唯讀 API 與 React 研究頁時間線呈現。
