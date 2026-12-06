@@ -12,7 +12,7 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .p1.config import settings
-from .p1.db import AnalysisJob, SessionLocal, as_dict, create_notification, get_session, init_schema, now_iso, set_session_context
+from .p1.db import AnalysisJob, SessionLocal, as_dict, create_notification, get_session, init_schema, now_iso, record_audit_event, set_session_context
 from .p1.research_adapter import run_allowlisted
 from .p3_runtime import finish_attempt, start_attempt
 
@@ -28,7 +28,13 @@ def _claim(session: Session, job_id: Optional[str] = None, worker_id: str = "p2-
     job.claimed_at = now_iso()
     job.heartbeat_at = now_iso()
     session.commit()
-    start_attempt(session, job, worker_id)
+    attempt = start_attempt(session, job, worker_id)
+    record_audit_event(
+        session, project_id=job.project_id, actor_id=worker_id, actor_role="worker",
+        action="ANALYSIS_JOB_RUNNING", resource_type="analysis_job", resource_id=job.id,
+        metadata={"attempt_id": attempt.id, "attempt_no": attempt.attempt_no},
+    )
+    session.commit()
     return job
 
 
@@ -38,6 +44,11 @@ def _fail(session: Session, job: AnalysisJob, message: str, *, output_root: Opti
     job.result_json = {"origin": "SYNTHETIC_ONLY", "scientific_release": False, "prediction_release": False, "error": message, "artifact_root": str(output_root) if output_root else None}
     job.heartbeat_at = now_iso()
     finish_attempt(session, job.id, "FAILED", message)
+    record_audit_event(
+        session, project_id=job.project_id, actor_id="worker", actor_role="worker",
+        action="ANALYSIS_JOB_FAILED", resource_type="analysis_job", resource_id=job.id,
+        reason=message, metadata={"artifact_root": str(output_root) if output_root else None},
+    )
     create_notification(
         session,
         project_id=job.project_id,
@@ -109,6 +120,11 @@ def run_job_once(session: Session, *, job_id: Optional[str] = None, output_root:
         }
         job.error_message = None
         finish_attempt(session, job.id, "SUCCEEDED")
+        record_audit_event(
+            session, project_id=job.project_id, actor_id=worker_id, actor_role="worker",
+            action="ANALYSIS_JOB_SUCCEEDED", resource_type="analysis_job", resource_id=job.id,
+            metadata={"artifact_root": f"storage/p2_runs/{job.id}", "origin": "SYNTHETIC_ONLY", "checked_output_files": verification.get("checked_output_files")},
+        )
         create_notification(
             session,
             project_id=job.project_id,

@@ -10,7 +10,7 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .p1.config import settings
-from .p1.db import AnalysisJob, JobAttempt, JobOutbox, SchedulerLease, new_id, now_iso
+from .p1.db import AnalysisJob, JobAttempt, JobOutbox, SchedulerLease, new_id, now_iso, record_audit_event
 from .p3_dispatch import dispatch_pending_once
 
 
@@ -93,5 +93,10 @@ def watchdog_once(session: Session, *, timeout_seconds: int | None = None) -> di
             outbox.status = "FAILED_STALE"
             outbox.last_error = message
         finish_attempt(session, job.id, "FAILED", message)
+        record_audit_event(
+            session, project_id=job.project_id, actor_id="watchdog", actor_role="watchdog",
+            action="ANALYSIS_JOB_WATCHDOG_FAILED", resource_type="analysis_job", resource_id=job.id,
+            reason=message, metadata={"timeout_seconds": timeout},
+        )
     session.commit()
     return {"status": "OK", "scanned": len(list(session.scalars(select(AnalysisJob).where(AnalysisJob.status.in_(["RUNNING", "SUCCEEDED", "FAILED"]))))), "stale_failed": len(stale), "timeout_seconds": timeout}
