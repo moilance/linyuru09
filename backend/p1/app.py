@@ -17,7 +17,7 @@ from sqlalchemy.orm import Session
 
 from .auth import Principal, check_project, get_principal, require, require_role
 from .config import settings
-from .contracts import AnalysisJobRequest, FreezeRequest, IoTEvent, QCReviewRequest, RevisionRequest, ReviewDecisionRequest, SubmitImportRequest
+from .contracts import AnalysisJobRequest, FreezeRequest, IoTEvent, QCReviewRequest, RevisionRequest, ReviewDecisionRequest, SnapshotSelectionRequest, SubmitImportRequest
 from .db import AnalysisJob, Artifact, AuditEvent, Cycle, Device, Farm, ImportBatch, JobOutbox, Notification, Observation, Pond, Project, ReviewDecision, SchedulerLease, Snapshot, as_dict, compute_audit_event_hash, create_notification, get_session, init_schema, json_hash, new_id, now_iso, record_audit_event, set_session_context
 from .exports import build_csv, build_pdf
 from .importer import build_import_status, inspect_artifact, normalize_iot_event, persist_records, preflight_frame, standardize_frame
@@ -626,26 +626,93 @@ def export_observations_csv(
     )
 
 
-@app.post("/api/v1/snapshots/freeze")
-def freeze_snapshot(request: FreezeRequest, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> dict[str, Any]:
-    require(principal, "freeze")
-    batches = [session.get(ImportBatch, item) for item in request.import_ids]
+def _snapshot_selection_preview(import_ids: list[str], principal: Principal, session: Session) -> dict[str, Any]:
+    if len(set(import_ids)) != len(import_ids):
+        raise HTTPException(status_code=422, detail="import_ids 不得重複，避免 manifest 順序與來源計數歧義。")
+    batches = [session.get(ImportBatch, item) for item in import_ids]
     if any(item is None for item in batches):
         raise HTTPException(status_code=404, detail="有匯入批次不存在。")
     if any(item.project_id != principal.project_id for item in batches if item):
         raise HTTPException(status_code=404, detail="匯入批次不在目前 project scope。")
     if principal.farm_id and any(item.farm_id != principal.farm_id for item in batches if item):
         raise HTTPException(status_code=404, detail="匯入批次不在目前 farm scope。")
-    if any(item.created_by == principal.user_id for item in batches if item):
-        raise HTTPException(status_code=403, detail="上傳者不能核准／凍結自己建立的匯入批次。")
-    if any(item.status != "QC_PASS" for item in batches if item):
-        raise HTTPException(status_code=409, detail="只有 QC_PASS 且沒有未解決 QC 的批次才能凍結。")
-    observations = list(session.scalars(select(Observation).where(Observation.import_id.in_(request.import_ids)).order_by(Observation.id)))
+    observations = list(session.scalars(select(Observation).where(Observation.import_id.in_(import_ids), Observation.project_id == principal.project_id).order_by(Observation.id)))
+    if principal.farm_id:
+        observations = [item for item in observations if item.farm_id == principal.farm_id]
+
+    source_rows: list[dict[str, Any]] = []
+    source_hashes: list[str] = []
+    missing_artifacts: list[str] = []
+    for batch in batches:
+        artifact = session.get(Artifact, batch.artifact_id)
+        if artifact is None or not artifact.sha256:
+            missing_artifacts.append(batch.id)
+        else:
+            source_hashes.append(artifact.sha256)
+        source_rows.append({
+            "import_id": batch.id,
+            "artifact_id": artifact.id if artifact else None,
+            "filename": artifact.filename if artifact else None,
+            "sha256": artifact.sha256 if artifact else None,
+            "source_type": artifact.source_type if artifact else None,
+            "received_at": artifact.received_at if artifact else None,
+            "received_by": artifact.received_by if artifact else None,
+            "mapping_version": batch.mapping_version,
+        })
+    status_counts = {status: sum(1 for batch in batches if batch.status == status) for status in ("QC_PASS", "QC_REVIEW", "QC_REJECT", "PREFLIGHTED")}
+    checks = [
+        {"code": "PROJECT_FARM_SCOPE", "label": "Project／farm scope", "status": "PASS", "actual": principal.project_id, "required": principal.project_id, "detail": "所有選取批次與 normalized observations 都在目前 project／farm scope。"},
+        {"code": "QC_PASS_ONLY", "label": "QC_PASS 批次", "status": "PASS" if all(item.status == "QC_PASS" for item in batches) else "BLOCKED", "actual": status_counts, "required": {"QC_PASS": len(batches), "QC_REVIEW": 0, "QC_REJECT": 0, "PREFLIGHTED": 0}, "detail": "只有完成 QC_PASS 且沒有待處理 QC 的批次可以凍結。"},
+        {"code": "INDEPENDENT_REVIEW", "label": "獨立核准者", "status": "PASS" if all(item.created_by != principal.user_id for item in batches) else "BLOCKED", "actual": sorted({item.created_by for item in batches}), "required": f"created_by != {principal.user_id}", "detail": "建立資料的使用者不能同時擔任該批次的凍結核准者。"},
+        {"code": "OBSERVATION_ROWS", "label": "Normalized observations", "status": "PASS" if observations else "BLOCKED", "actual": len(observations), "required": "> 0", "detail": "manifest 必須列出實際 normalized observation IDs，不接受只有檔案沒有資料列的 snapshot。"},
+        {"code": "SOURCE_SHA256", "label": "原始來源雜湊", "status": "PASS" if not missing_artifacts and len(source_hashes) == len(batches) else "BLOCKED", "actual": len(source_hashes), "required": len(batches), "detail": "每個匯入批次都必須能回溯到保留中的原始 artifact 與 SHA-256。"},
+    ]
     manifest = {
-        "schema_version": "snapshot-v1", "project_id": principal.project_id, "import_ids": request.import_ids,
-        "artifact_sha256": [session.get(Artifact, item.artifact_id).sha256 for item in batches if item],
-        "observation_ids": [item.id for item in observations], "counts": {"observations": len(observations)},
-        "created_by": principal.user_id, "created_at": now_iso(), "approval_note": request.approval_note,
+        "manifest_schema_version": "p29-snapshot-manifest-v1",
+        "origin": "SYNTHETIC_ONLY",
+        "project_id": principal.project_id,
+        "farm_id": principal.farm_id,
+        "import_ids": import_ids,
+        "observation_ids": [item.id for item in observations],
+        "counts": {"imports": len(batches), "observations": len(observations), "qc_pass_observations": sum(1 for item in observations if item.qc_status == "PASS")},
+        "qc_status_counts": {status: sum(1 for item in observations if item.qc_status == status) for status in ("PASS", "REVIEW", "REJECT")},
+        "source_sha256": source_hashes,
+        "sources": source_rows,
+    }
+    return {
+        "selection": {"import_ids": import_ids, "batch_count": len(batches), "scope": principal.project_id},
+        "checks": checks,
+        "ready_for_freeze": all(check["status"] == "PASS" for check in checks),
+        "manifest": manifest,
+        "manifest_sha256": json_hash(manifest),
+        "release_state": "LOCKED",
+        "scientific_release": False,
+        "prediction_release": False,
+        "source": "database import/artifact/observation query",
+    }
+
+
+@app.post("/api/v1/snapshots/selection-preview")
+def snapshot_selection_preview(request: SnapshotSelectionRequest, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> dict[str, Any]:
+    require(principal, "read")
+    return _snapshot_selection_preview(request.import_ids, principal, session)
+
+
+@app.post("/api/v1/snapshots/freeze")
+def freeze_snapshot(request: FreezeRequest, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> dict[str, Any]:
+    require(principal, "freeze")
+    actor_batches = [session.get(ImportBatch, item) for item in request.import_ids]
+    if any(item is not None and item.project_id == principal.project_id and item.created_by == principal.user_id for item in actor_batches):
+        raise HTTPException(status_code=403, detail="上傳者不能核准／凍結自己建立的匯入批次。")
+    preview = _snapshot_selection_preview(request.import_ids, principal, session)
+    if not preview["ready_for_freeze"]:
+        blocked = [check["code"] for check in preview["checks"] if check["status"] != "PASS"]
+        raise HTTPException(status_code=409, detail={"message": "選取資料集尚未通過 snapshot manifest 驗證。", "blocking_codes": blocked, "checks": preview["checks"]})
+    batches = [session.get(ImportBatch, item) for item in request.import_ids]
+    observations = list(session.scalars(select(Observation).where(Observation.import_id.in_(request.import_ids), Observation.project_id == principal.project_id).order_by(Observation.id)))
+    manifest = {
+        **preview["manifest"], "schema_version": "snapshot-v1", "selection_manifest_sha256": preview["manifest_sha256"],
+        "artifact_sha256": preview["manifest"]["source_sha256"], "created_by": principal.user_id, "created_at": now_iso(), "approval_note": request.approval_note,
     }
     snapshot = Snapshot(id=new_id("snap"), project_id=principal.project_id, name=request.name, created_by=principal.user_id, created_at=now_iso(), manifest_json=manifest, manifest_sha256=json_hash(manifest))
     session.add(snapshot)
