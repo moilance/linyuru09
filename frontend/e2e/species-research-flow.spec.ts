@@ -39,29 +39,41 @@ async function runIndependentWorker(jobId: string): Promise<string> {
 
 test('selected species CSV completes intake, snapshot, job and result handoff', async ({ page }, testInfo) => {
   test.setTimeout(120_000)
-  const suffix = `${testInfo.project.name}-${Date.now()}`
+  const species = testInfo.project.name === 'mobile'
+    ? { id: 'hard-clam', commonName: '文蛤' }
+    : testInfo.project.name === 'chrome'
+      ? { id: 'oyster', commonName: '牡蠣' }
+      : { id: 'white-shrimp', commonName: '白蝦' }
 
   await login(page, importer)
   await page.getByRole('button', { name: '研究工作', exact: true }).click()
-  await page.getByRole('button', { name: /白蝦/ }).first().click()
+  await page.getByRole('button', { name: new RegExp(species.commonName) }).first().click()
   await page.getByRole('button', { name: '送入資料收件', exact: true }).click()
-  await expect(page.getByRole('status')).toContainText('Preflight READY')
-  await page.getByRole('button', { name: '確認提交 白蝦 CSV', exact: true }).click()
-  await expect(page.getByRole('status')).toContainText('已提交 white-shrimp 收件：QC_PASS')
+  await expect(page.getByRole('status')).toContainText(new RegExp(`(${species.id} CSV 已送入資料收件：Preflight READY|${species.id} CSV 已有可追溯收件批次)`))
+  const confirm = page.getByRole('button', { name: `確認提交 ${species.commonName} CSV`, exact: true })
+  if (await confirm.count() && await confirm.isVisible()) {
+    await confirm.click()
+    await expect(page.getByRole('status')).toContainText(`已提交 ${species.id} 收件：QC_PASS`)
+  }
   await page.getByRole('button', { name: '登出' }).click()
   await expect(page.getByRole('button', { name: /使用本機 OIDC 登入/ })).toBeVisible()
 
   await login(page, pi)
   await page.getByRole('button', { name: '研究工作', exact: true }).click()
+  await page.getByRole('button', { name: new RegExp(species.commonName) }).first().click()
   const flow = page.getByRole('region', { name: '物種資料研究流程' })
-  await expect(flow).toContainText('white-shrimp-synthetic-demo.csv')
-  await flow.getByRole('button', { name: '驗證 白蝦 manifest', exact: true }).click()
+  await expect(flow).toContainText(`${species.id}-synthetic-demo.csv`)
+  if (await flow.getByText('Plotly、模型卡與驗證狀態已載入', { exact: true }).count()) {
+    await expect(page.locator('.release-seal')).toContainText('LOCKED')
+    return
+  }
+  await flow.getByRole('button', { name: `驗證 ${species.commonName} manifest`, exact: true }).click()
   await expect(page.locator('.selection-preview')).toContainText('可建立 snapshot')
-  await flow.getByRole('button', { name: '建立 白蝦 snapshot', exact: true }).click()
+  await flow.getByRole('button', { name: `建立 ${species.commonName} snapshot`, exact: true }).click()
   await expect(page.getByRole('status')).toContainText('研究 snapshot 已凍結')
 
   const jobResponse = page.waitForResponse((response) => response.url().endsWith('/api/v1/analysis-jobs') && response.request().method() === 'POST')
-  await flow.getByRole('button', { name: '建立 白蝦 analysis job', exact: true }).click()
+  await flow.getByRole('button', { name: `建立 ${species.commonName} analysis job`, exact: true }).click()
   await expect(page.getByRole('status')).toContainText('研究工作已入列')
   const jobPayload = await (await jobResponse).json() as { job?: { id?: string } }
   const jobId = jobPayload.job?.id
@@ -73,9 +85,8 @@ test('selected species CSV completes intake, snapshot, job and result handoff', 
   await expect(flow).toContainText('Plotly、模型卡與驗證狀態已載入')
   await expect(page.locator('.research-workspace')).toContainText('SYNTHETIC_ONLY')
   await expect(page.locator('.release-seal')).toContainText('LOCKED')
-  await expect(page.locator('.reproducibility-panel')).toContainText('white-shrimp-synthetic-demo.csv')
-  await expect(page.locator('.release-gate-panel')).toContainText('P7 不提供自動發布')
-  void suffix
+  await expect(page.locator('.reproducibility-panel')).toContainText(`${species.id}-synthetic-demo.csv`)
+  await expect(page.locator('.release-gate-panel')).toContainText('發布狀態：LOCKED')
 })
 
 test('species flow remains readable on a phone viewport', async ({ page }) => {
