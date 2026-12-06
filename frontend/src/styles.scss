@@ -240,6 +240,22 @@ button:disabled { cursor: not-allowed; }
 .snapshot-summary span, .snapshot-summary small { display: block; color: var(--muted); font-size: 8px; }
 .snapshot-summary strong { display: block; color: var(--accent-strong); font-size: 12px; margin: 3px 0; }
 .snapshot-summary small { overflow-wrap: anywhere; line-height: 1.5; }
+.snapshot-summary .button-outline { width: 100%; margin-top: 8px; }
+.snapshot-verification { display: grid; gap: 9px; margin-top: 12px; border: 1px solid #b9ded1; border-radius: var(--radius-sm); background: #f7fcfa; padding: 12px; }
+.snapshot-verification.is-blocked { border-color: #e7b9ba; background: #fff9f9; }
+.snapshot-verification-head { display: flex; justify-content: space-between; gap: 8px; align-items: center; }
+.snapshot-verification-head strong { color: var(--ink-strong); font-size: 11px; }
+.snapshot-verification-head span { color: var(--accent-strong); border: 1px solid #a8d5c5; background: var(--accent-soft); border-radius: 999px; padding: 4px 7px; font-size: 8px; font-weight: 800; }
+.snapshot-verification.is-blocked .snapshot-verification-head span { color: var(--danger); border-color: #e7b9ba; background: var(--danger-soft); }
+.snapshot-verification-checks { display: grid; gap: 6px; }
+.snapshot-verification-checks > div { display: grid; grid-template-columns: 16px minmax(0, 1fr); gap: 2px 6px; border-top: 1px solid var(--line); padding-top: 7px; }
+.snapshot-verification-checks span { grid-row: span 2; color: var(--accent); font-weight: 800; }
+.snapshot-verification-checks > div:has(span:first-child:not(:empty)) strong { color: var(--ink-strong); font-size: 9px; }
+.snapshot-verification-checks small { color: var(--muted); font-size: 8px; line-height: 1.45; }
+.snapshot-verification-hash, .snapshot-verification-sources { display: grid; gap: 4px; border-top: 1px solid var(--line); padding-top: 8px; }
+.snapshot-verification-hash span, .snapshot-verification-sources span { color: var(--muted); font-size: 8px; letter-spacing: .08em; }
+.snapshot-verification-hash code { color: var(--accent-strong); overflow-wrap: anywhere; font-size: 8px; line-height: 1.4; }
+.snapshot-verification-sources small { color: var(--muted-strong); font-size: 8px; }
 .research-preparation-panel > .lock-note { margin: 18px 24px 0; }
 
 .research-workspace { display: grid; gap: 16px; }
