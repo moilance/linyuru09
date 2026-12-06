@@ -30,12 +30,12 @@
 
 ## CI 驗收狀態
 
-修正提交後，需由 GitHub Actions 在乾淨 runner 重跑：
+GitHub Actions PR run #343：PASS（乾淨 runner）。
 
-- backend 與 API 負向測試
-- frontend unit tests / build
-- 本機 OIDC 與 Keycloak
-- 六角色權限與負向 E2E
-- 物種資料流程與 mobile viewport E2E
+- backend 與 API 負向測試：PASS
+- frontend unit tests / build：PASS
+- 本機 OIDC 與 Keycloak：PASS
+- 六角色權限與負向 E2E：PASS
+- 物種資料流程與 mobile viewport E2E：PASS
 
-本文件會隨修正 PR 的 CI 結果更新。
+驗收結論：P39 前台文案、角色視角、物種入口語意與手機版流程通過回歸驗收。
