@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from .auth import Principal, check_project, get_principal, require, require_role
 from .config import settings
 from .contracts import AnalysisJobRequest, FreezeRequest, IoTEvent, RevisionRequest, ReviewDecisionRequest, SubmitImportRequest
-from .db import AnalysisJob, Artifact, Cycle, Device, Farm, ImportBatch, JobOutbox, Notification, Observation, Pond, Project, ReviewDecision, SchedulerLease, Snapshot, as_dict, create_notification, get_session, init_schema, json_hash, new_id, now_iso, set_session_context
+from .db import AnalysisJob, Artifact, AuditEvent, Cycle, Device, Farm, ImportBatch, JobOutbox, Notification, Observation, Pond, Project, ReviewDecision, SchedulerLease, Snapshot, as_dict, create_notification, get_session, init_schema, json_hash, new_id, now_iso, record_audit_event, set_session_context
 from .exports import build_csv, build_pdf
 from .importer import build_import_status, inspect_artifact, normalize_iot_event, persist_records, preflight_frame, standardize_frame
 from ..p3_dispatch import dispatch_pending_once, enqueue_job
@@ -265,6 +265,11 @@ async def preflight_import(
         created_at=now_iso(), duplicate_of=previous_import.id if previous_import else None, preview_json={"head": inspection.frame.head(10).fillna("").to_dict(orient="records"), "summary": summary}, qc_summary_json={},
     )
     session.add(batch)
+    record_audit_event(
+        session, project_id=project_id, actor_id=principal.user_id, actor_role=principal.role,
+        action="IMPORT_PREFLIGHTED", resource_type="import_batch", resource_id=batch.id,
+        metadata={"filename": artifact.filename, "sha256": artifact.sha256, "mapping_version": mapping_version},
+    )
     session.commit()
     response = _import_response(batch, artifact)
     response["preflight"] = {"status": "READY", "duplicate_of": batch.duplicate_of, "formula_cells": inspection.formula_cells, "macro_present": inspection.macro_present}
@@ -328,6 +333,11 @@ def submit_import(import_id: str, request: SubmitImportRequest, principal: Princ
     batch.submitted_by = principal.user_id
     batch.submitted_at = now_iso()
     batch.qc_summary_json = counts
+    record_audit_event(
+        session, project_id=batch.project_id, actor_id=principal.user_id, actor_role=principal.role,
+        action="IMPORT_SUBMITTED", resource_type="import_batch", resource_id=batch.id,
+        metadata={"status": batch.status, "counts": counts},
+    )
     session.commit()
     return {"import": as_dict(batch), "counts": counts, "source_provenance": {"source_id": f"file:{artifact.sha256}", "sha256": artifact.sha256, "original_retained_read_only": True}}
 
@@ -353,6 +363,11 @@ def ingest_iot(
         calibration_version=device.calibration_version, source_id=f"iot:{event.device_id}:{event.event_id}",
     )
     counts = persist_records(session, records)
+    record_audit_event(
+        session, project_id=device.project_id, actor_id=principal.user_id, actor_role=principal.role,
+        action="IOT_EVENT_ACCEPTED", resource_type="device_event", resource_id=event.event_id,
+        metadata={"device_id": event.device_id, "sequence_no": event.sequence_no, "counts": counts},
+    )
     session.commit()
     status = "ACCEPTED" if counts["conflict"] == 0 else "ACCEPTED_WITH_CONFLICT_QC"
     return JSONResponse(status_code=202, content={"status": status, "ack_after_persist": True, "event_id": event.event_id, "counts": counts, "server_scope": {"project_id": device.project_id, "farm_id": device.farm_id, "pond_id": device.pond_id, "cycle_id": device.cycle_id}, "scientific_state": "INGESTED_NOT_RESEARCH_RELEASED"})
@@ -411,6 +426,11 @@ def freeze_snapshot(request: FreezeRequest, principal: Principal = Depends(get_p
     }
     snapshot = Snapshot(id=new_id("snap"), project_id=principal.project_id, name=request.name, created_by=principal.user_id, created_at=now_iso(), manifest_json=manifest, manifest_sha256=json_hash(manifest))
     session.add(snapshot)
+    record_audit_event(
+        session, project_id=principal.project_id, actor_id=principal.user_id, actor_role=principal.role,
+        action="SNAPSHOT_FROZEN", resource_type="snapshot", resource_id=snapshot.id,
+        reason=request.approval_note, metadata={"import_ids": request.import_ids, "observation_count": len(observations), "manifest_sha256": snapshot.manifest_sha256},
+    )
     session.commit()
     return {"snapshot": as_dict(snapshot), "release_state": "FROZEN_FOR_RESEARCH_REVIEW_ONLY", "model_release": False}
 
@@ -454,6 +474,11 @@ def create_analysis_job(request: AnalysisJobRequest, principal: Principal = Depe
         payload={"job_status": "QUEUED", "research_state": "PENDING_BACKGROUND_WORK", "release_state": "LOCKED"},
     )
     enqueue_job(session, job)
+    record_audit_event(
+        session, project_id=job.project_id, actor_id=principal.user_id, actor_role=principal.role,
+        action="ANALYSIS_JOB_CREATED", resource_type="analysis_job", resource_id=job.id,
+        metadata={"snapshot_id": job.snapshot_id, "job_type": job.job_type, "revision_no": job.revision_no},
+    )
     session.commit()
     dispatch = dispatch_pending_once(session, limit=1)
     worker_state = "CELERY_CONNECTED" if dispatch["dispatched"] else "CELERY_NOT_CONNECTED"
@@ -526,6 +551,11 @@ def create_analysis_revision(
         },
     )
     enqueue_job(session, job)
+    record_audit_event(
+        session, project_id=job.project_id, actor_id=principal.user_id, actor_role=principal.role,
+        action="ANALYSIS_REVISION_CREATED", resource_type="analysis_job", resource_id=job.id,
+        reason=request.reason, metadata={"revision_of_job_id": parent.id, "revision_no": job.revision_no},
+    )
     session.commit()
     dispatch = dispatch_pending_once(session, limit=1)
     worker_state = "CELERY_CONNECTED" if dispatch["dispatched"] else "CELERY_NOT_CONNECTED"
@@ -585,8 +615,36 @@ def mark_notification_read(
     if notification.status != "READ":
         notification.status = "READ"
         notification.read_at = now_iso()
+        record_audit_event(
+            session, project_id=notification.project_id, actor_id=principal.user_id, actor_role=principal.role,
+            action="NOTIFICATION_READ", resource_type="notification", resource_id=notification.id,
+        )
         session.commit()
     return {"notification": as_dict(notification), "idempotent": notification.status == "READ"}
+
+
+@app.get("/api/v1/audit-events")
+def list_audit_events(
+    action: Optional[str] = Query(default=None, max_length=80),
+    resource_type: Optional[str] = Query(default=None, max_length=80),
+    limit: int = Query(default=50, ge=1, le=200),
+    principal: Principal = Depends(get_principal),
+    session: Session = Depends(db_session),
+) -> dict[str, Any]:
+    """Read the project-scoped append-only audit trail; no mutation endpoint exists."""
+    require(principal, "admin")
+    query = select(AuditEvent).where(AuditEvent.project_id == principal.project_id)
+    if action:
+        query = query.where(AuditEvent.action == action)
+    if resource_type:
+        query = query.where(AuditEvent.resource_type == resource_type)
+    events = list(session.scalars(query.order_by(AuditEvent.created_at.desc()).limit(limit)))
+    return {
+        "events": [as_dict(event) for event in events],
+        "scope": principal.project_id,
+        "source": "append-only project audit trail",
+        "filters": {"action": action, "resource_type": resource_type, "limit": limit},
+    }
 
 
 def _revision_history(job: AnalysisJob, session: Session) -> dict[str, Any]:
@@ -782,6 +840,11 @@ def create_review_decision(
         created_at=now_iso(), result_hash=json_hash(result),
     )
     session.add(decision)
+    record_audit_event(
+        session, project_id=job.project_id, actor_id=principal.user_id, actor_role=principal.role,
+        action="PI_REVIEW_DECIDED", resource_type="review_decision", resource_id=decision.id,
+        reason=request.reason, metadata={"job_id": job.id, "decision": request.decision, "result_hash": decision.result_hash},
+    )
     kind = "PI_REVIEW_APPROVED" if request.decision == "APPROVE" else "PI_REVIEW_RETURNED"
     create_notification(
         session,
@@ -808,6 +871,12 @@ def create_review_decision(
 def export_research_csv(job_id: str, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> Response:
     job, result, review = _reviewable_job(job_id, principal, session)
     content = build_csv(job, result, as_dict(review) if review else None)
+    record_audit_event(
+        session, project_id=job.project_id, actor_id=principal.user_id, actor_role=principal.role,
+        action="RESEARCH_DRAFT_EXPORTED", resource_type="analysis_job", resource_id=job.id,
+        metadata={"format": "csv", "review_id": review.id if review else None},
+    )
+    session.commit()
     return Response(
         content=content,
         media_type="text/csv; charset=utf-8",
@@ -819,6 +888,12 @@ def export_research_csv(job_id: str, principal: Principal = Depends(get_principa
 def export_research_pdf(job_id: str, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> Response:
     job, result, review = _reviewable_job(job_id, principal, session)
     content = build_pdf(job, {**result, "source": "verified research output / metrics.csv"}, as_dict(review) if review else None)
+    record_audit_event(
+        session, project_id=job.project_id, actor_id=principal.user_id, actor_role=principal.role,
+        action="RESEARCH_DRAFT_EXPORTED", resource_type="analysis_job", resource_id=job.id,
+        metadata={"format": "pdf", "review_id": review.id if review else None},
+    )
+    session.commit()
     return Response(
         content=content,
         media_type="application/pdf",
