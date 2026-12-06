@@ -19,6 +19,7 @@ from .auth import Principal, check_project, get_principal, require, require_role
 from .config import settings
 from .contracts import AnalysisJobRequest, FreezeRequest, IoTEvent, QCReviewRequest, RevisionRequest, ReviewDecisionRequest, SnapshotSelectionRequest, SubmitImportRequest
 from .db import AnalysisJob, Artifact, AuditEvent, Cycle, Device, Farm, ImportBatch, JobDeadLetter, JobOutbox, Notification, Observation, Pond, Project, ReviewDecision, SchedulerLease, Snapshot, as_dict, compute_audit_event_hash, create_notification, get_session, init_schema, json_hash, new_id, now_iso, record_audit_event, set_session_context
+from .demo_data import get_demo_species, species_catalog, species_csv
 from .exports import build_csv, build_pdf
 from .importer import build_import_status, inspect_artifact, normalize_iot_event, persist_records, preflight_frame, standardize_frame
 from .snapshot_integrity import _verify_snapshot_manifest
@@ -213,6 +214,26 @@ def contract(principal: Principal = Depends(get_principal)) -> dict[str, Any]:
         "scientific_state": "P1 intake only; no released research model or management advice.",
         "principal": {"user_id": principal.user_id, "role": principal.role, "project_id": principal.project_id},
     }
+
+
+@app.get("/api/v1/demo/species")
+def demo_species_catalog(principal: Principal = Depends(get_principal)) -> dict[str, Any]:
+    """Return API-backed synthetic species datasets for product validation."""
+    require(principal, "read")
+    return species_catalog(principal.project_id)
+
+
+@app.get("/api/v1/demo/species/{species_id}/csv")
+def demo_species_csv(species_id: str, principal: Principal = Depends(get_principal)) -> Response:
+    """Download a deterministic synthetic CSV for the normal intake workflow."""
+    require(principal, "read")
+    if get_demo_species(species_id) is None:
+        raise HTTPException(status_code=404, detail="找不到合成物種資料集。")
+    return Response(
+        content=species_csv(species_id),
+        media_type="text/csv; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="{species_id}-synthetic-demo.csv"'},
+    )
 
 
 @app.get("/api/v1/dashboard")
