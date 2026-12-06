@@ -18,13 +18,14 @@ from sqlalchemy.orm import Session
 from .auth import Principal, check_project, get_principal, require, require_role
 from .config import settings
 from .contracts import AnalysisJobRequest, FreezeRequest, IoTEvent, QCReviewRequest, RevisionRequest, ReviewDecisionRequest, SnapshotSelectionRequest, SubmitImportRequest
-from .db import AnalysisJob, Artifact, AuditEvent, Cycle, Device, Farm, ImportBatch, JobOutbox, Notification, Observation, Pond, Project, ReviewDecision, SchedulerLease, Snapshot, as_dict, compute_audit_event_hash, create_notification, get_session, init_schema, json_hash, new_id, now_iso, record_audit_event, set_session_context
+from .db import AnalysisJob, Artifact, AuditEvent, Cycle, Device, Farm, ImportBatch, JobDeadLetter, JobOutbox, Notification, Observation, Pond, Project, ReviewDecision, SchedulerLease, Snapshot, as_dict, compute_audit_event_hash, create_notification, get_session, init_schema, json_hash, new_id, now_iso, record_audit_event, set_session_context
 from .exports import build_csv, build_pdf
 from .importer import build_import_status, inspect_artifact, normalize_iot_event, persist_records, preflight_frame, standardize_frame
 from .snapshot_integrity import _verify_snapshot_manifest
 from ..p3_dispatch import dispatch_pending_once, enqueue_job
 from ..p3_celery import broker_connected, celery_available
-from ..p4_observability import CONTENT_TYPE_LATEST, METRICS_AVAILABLE, generate_latest, new_request_id, observe_request
+from ..p35_reconciliation import dead_letter_counts, reconcile_failed_jobs
+from ..p4_observability import CONTENT_TYPE_LATEST, METRICS_AVAILABLE, generate_latest, new_request_id, observe_request, refresh_job_health_metrics
 from ..p7_release_gate import evaluate_release_gate
 
 
@@ -139,6 +140,7 @@ def operations_status(principal: Principal = Depends(get_principal), session: Se
     stale_running = int(session.scalar(select(func.count()).select_from(AnalysisJob).where(AnalysisJob.project_id == project_id, AnalysisJob.status == "RUNNING", AnalysisJob.heartbeat_at.is_not(None), AnalysisJob.heartbeat_at < stale_cutoff)) or 0)
     lease = session.scalar(select(SchedulerLease).where(SchedulerLease.name == "analysis-scheduler"))
     platform = health(session)
+    refresh_job_health_metrics(session)
     return {
         "status": "ok",
         "generated_at": now_iso(),
@@ -146,6 +148,7 @@ def operations_status(principal: Principal = Depends(get_principal), session: Se
         "health": platform,
         "jobs": {"by_status": job_statuses, "stale_running": stale_running},
         "outbox": {"by_status": outbox_statuses, "pending": outbox_statuses["PENDING"]},
+        "dead_letters": {"by_status": dead_letter_counts(session, project_id), "release_locked": True},
         "scheduler": {"lease": as_dict(lease) if lease else None, "watchdog_timeout_seconds": settings.watchdog_timeout_seconds},
         "release": {
             "origin": "SYNTHETIC_ONLY",
@@ -155,6 +158,41 @@ def operations_status(principal: Principal = Depends(get_principal), session: Se
             "metric": "aqua_scientific_release_lock",
         },
     }
+
+
+@app.get("/api/v1/operations/dead-letters")
+def operations_dead_letters(
+    limit: int = Query(100, ge=1, le=200),
+    principal: Principal = Depends(get_principal),
+    session: Session = Depends(db_session),
+) -> dict[str, Any]:
+    require(principal, "read")
+    rows = list(
+        session.scalars(
+            select(JobDeadLetter)
+            .where(JobDeadLetter.project_id == principal.project_id)
+            .order_by(JobDeadLetter.created_at.desc())
+            .limit(limit)
+        )
+    )
+    return {
+        "scope": principal.project_id,
+        "dead_letters": [as_dict(row) for row in rows],
+        "counts": dead_letter_counts(session, principal.project_id),
+        "release_state": "LOCKED",
+        "scientific_release": False,
+        "prediction_release": False,
+    }
+
+
+@app.post("/api/v1/operations/reconcile")
+def operations_reconcile(
+    limit: int = Query(100, ge=1, le=500),
+    principal: Principal = Depends(get_principal),
+    session: Session = Depends(db_session),
+) -> dict[str, Any]:
+    require_role(principal, "system_admin")
+    return reconcile_failed_jobs(session, project_id=principal.project_id, limit=limit, actor_id=principal.user_id)
 
 
 @app.get("/api/v1/me")

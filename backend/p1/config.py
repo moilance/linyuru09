@@ -112,6 +112,7 @@ class Settings:
     scheduler_enabled: bool = os.getenv("P3_SCHEDULER_ENABLED", "false").lower() in {"1", "true", "yes"}
     scheduler_lease_seconds: int = int(os.getenv("P3_SCHEDULER_LEASE_SECONDS", "30"))
     watchdog_timeout_seconds: int = int(os.getenv("P3_WATCHDOG_TIMEOUT_SECONDS", "900"))
+    max_dispatch_attempts: int = max(1, min(int(os.getenv("P35_MAX_DISPATCH_ATTEMPTS", "5")), 20))
     service_name: str = os.getenv("P3_SERVICE_NAME", "aqua-research-api")
     metrics_auth_token: str | None = _secret("METRICS_AUTH_TOKEN", default=None, required=not _SYNTHETIC_MODE)
     security_headers_enabled: bool = _flag("P4_SECURITY_HEADERS_ENABLED", not _SYNTHETIC_MODE)

@@ -11,6 +11,8 @@ from typing import Any, Optional
 
 from .p1.config import settings
 from .p3_retry import WorkerRetryableError, worker_retry_delay, worker_retry_limit
+from .p35_reconciliation import ensure_dead_letter
+from .p4_observability import observe_worker_event, refresh_job_health_metrics
 
 try:
     from celery import Celery
@@ -77,28 +79,45 @@ def _handle_worker_retry(task: Any, session: Any, job: Any, worker_id: str, erro
     max_retries = worker_retry_limit(job.parameters_json)
     if retry_no < max_retries:
         delay = worker_retry_delay(retry_no)
+        observe_worker_event("worker_retry_requested")
         record_audit_event(
             session, project_id=job.project_id, actor_id=worker_id, actor_role="worker",
             action="ANALYSIS_JOB_RETRY_REQUESTED", resource_type="analysis_job", resource_id=job.id,
             reason=str(error), metadata={"retry_no": retry_no, "max_retries": max_retries, "countdown": delay},
         )
         session.commit()
+        refresh_job_health_metrics(session)
         raise task.retry(exc=error, countdown=delay, max_retries=max_retries)
 
     job.status = "FAILED"
     job.error_message = f"Worker retry exhausted：{error}"[:4000]
+    job.result_json = {
+        "origin": "SYNTHETIC_ONLY", "scientific_release": False,
+        "prediction_release": False, "error": job.error_message,
+    }
     finish_attempt(session, job.id, "FAILED", job.error_message)
+    ensure_dead_letter(
+        session, job, source="WORKER_RETRY_EXHAUSTED", reason=job.error_message,
+        attempts=retry_no, payload={"max_retries": max_retries, "worker_id": worker_id},
+    )
     record_audit_event(
         session, project_id=job.project_id, actor_id=worker_id, actor_role="worker",
         action="ANALYSIS_JOB_RETRY_EXHAUSTED", resource_type="analysis_job", resource_id=job.id,
         reason=job.error_message, metadata={"retry_no": retry_no, "max_retries": max_retries},
     )
+    record_audit_event(
+        session, project_id=job.project_id, actor_id=worker_id, actor_role="worker",
+        action="ANALYSIS_JOB_DEAD_LETTERED", resource_type="analysis_job", resource_id=job.id,
+        reason=job.error_message, metadata={"source": "WORKER_RETRY_EXHAUSTED", "retry_no": retry_no},
+    )
+    observe_worker_event("worker_retry_exhausted")
     create_notification(
         session, project_id=job.project_id, job_id=job.id, kind="JOB_FAILED",
         title="研究工作重試次數已用盡", message="背景工作重試後仍未完成；目前不可發布。",
         payload={"job_status": "FAILED", "research_state": "VERIFICATION_FAILED", "release_state": "LOCKED"},
     )
     session.commit()
+    refresh_job_health_metrics(session)
     return {"job": as_dict(job), "status": "RETRY_EXHAUSTED", "worker": "CELERY"}
 
 
