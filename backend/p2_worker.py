@@ -12,8 +12,10 @@ from sqlalchemy import select
 from sqlalchemy.orm import Session
 
 from .p1.config import settings
-from .p1.db import AnalysisJob, SessionLocal, as_dict, create_notification, get_session, init_schema, now_iso, record_audit_event, set_session_context
+from .p1.auth import Principal
+from .p1.db import AnalysisJob, SessionLocal, Snapshot, as_dict, create_notification, get_session, init_schema, now_iso, record_audit_event, set_session_context
 from .p1.research_adapter import run_allowlisted
+from .p1.snapshot_integrity import _verify_snapshot_manifest
 from .p3_runtime import finish_attempt, start_attempt
 
 
@@ -62,12 +64,62 @@ def _fail(session: Session, job: AnalysisJob, message: str, *, output_root: Opti
     return {"job": as_dict(job)}
 
 
+def _revalidate_manifest_before_execution(session: Session, job: AnalysisJob, worker_id: str) -> Optional[dict[str, Any]]:
+    """Fail closed if the frozen input changed after API admission.
+
+    The API gate protects job creation; this second check protects the interval
+    between queueing and worker execution.  No research subprocess may start
+    until this check returns a persisted PASS.
+    """
+    snapshot = session.get(Snapshot, job.snapshot_id)
+    principal = Principal(user_id=worker_id, role="system_admin", project_id=job.project_id)
+    try:
+        if snapshot is None:
+            raise RuntimeError("研究工作引用的 snapshot 不存在。")
+        verification = _verify_snapshot_manifest(snapshot, principal, session)
+    except Exception as exc:
+        blocking_codes = ["MANIFEST_REVALIDATION_ERROR"]
+        message = f"Worker manifest revalidation blocked：{exc}"
+        record_audit_event(
+            session, project_id=job.project_id, actor_id=worker_id, actor_role="worker",
+            action="ANALYSIS_JOB_BLOCKED_WORKER_MANIFEST_INTEGRITY", resource_type="snapshot", resource_id=job.snapshot_id,
+            reason=message, metadata={"job_id": job.id, "blocking_codes": blocking_codes, "verification_status": "BLOCKED"},
+        )
+        _fail(session, job, message)
+        return None
+    if verification["verification_status"] != "PASS":
+        blocking_codes = [check["code"] for check in verification["checks"] if check["status"] != "PASS"]
+        message = f"Worker manifest revalidation blocked：{','.join(blocking_codes)}"
+        record_audit_event(
+            session, project_id=job.project_id, actor_id=worker_id, actor_role="worker",
+            action="ANALYSIS_JOB_BLOCKED_WORKER_MANIFEST_INTEGRITY", resource_type="snapshot", resource_id=job.snapshot_id,
+            reason=message,
+            metadata={
+                "job_id": job.id, "blocking_codes": blocking_codes,
+                "manifest_sha256": verification["manifest_sha256"],
+                "recomputed_manifest_sha256": verification["recomputed_manifest_sha256"],
+            },
+        )
+        _fail(session, job, message)
+        return None
+    record_audit_event(
+        session, project_id=job.project_id, actor_id=worker_id, actor_role="worker",
+        action="SNAPSHOT_MANIFEST_REVALIDATED_BEFORE_EXECUTION", resource_type="snapshot", resource_id=job.snapshot_id,
+        metadata={"job_id": job.id, "manifest_sha256": verification["manifest_sha256"], "verification_status": "PASS"},
+    )
+    session.commit()
+    return verification
+
+
 def run_job_once(session: Session, *, job_id: Optional[str] = None, output_root: Optional[Path] = None, worker_id: str = "p2-local-worker") -> dict[str, Any]:
     if not settings.synthetic_mode:
         raise RuntimeError("P2 synthetic worker 只允許在 SYNTHETIC_MODE=true 執行。")
     job = _claim(session, job_id, worker_id)
     if job is None:
         return {"job": None, "status": "NO_QUEUED_JOB", "worker_id": worker_id}
+    manifest_verification = _revalidate_manifest_before_execution(session, job, worker_id)
+    if manifest_verification is None:
+        return {"job": as_dict(job), "status": "BLOCKED_MANIFEST_INTEGRITY", "worker_id": worker_id}
     parameters = job.parameters_json or {}
     if parameters.get("engine_mode") not in {"demo", "synthetic_demo"}:
         return _fail(session, job, "P2 worker 目前只允許 engine_mode=demo；未執行任意研究命令。")
@@ -135,7 +187,7 @@ def run_job_once(session: Session, *, job_id: Optional[str] = None, output_root:
             payload={"job_status": "SUCCEEDED", "research_state": "DRAFT_PENDING_PI_REVIEW", "origin": "SYNTHETIC_ONLY", "release_state": "LOCKED"},
         )
         session.commit()
-        return {"job": as_dict(job), "stdout_tail": process.stdout[-1000:], "verification": verification}
+        return {"job": as_dict(job), "stdout_tail": process.stdout[-1000:], "verification": verification, "manifest_verification": manifest_verification}
     except Exception as exc:
         return _fail(session, job, f"P2 worker exception：{exc}", output_root=run_dir)
 

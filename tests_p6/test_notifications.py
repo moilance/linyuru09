@@ -13,7 +13,7 @@ os.environ.setdefault("SYNTHETIC_MODE", "true")
 os.environ.setdefault("AUTH_MODE", "synthetic_headers")
 os.environ.setdefault("DATABASE_URL", f"sqlite:///{Path('/private/tmp') / ('p6_notifications_' + uuid.uuid4().hex + '.sqlite3')}")
 
-from backend.p1.db import AnalysisJob, Notification, SessionLocal, Snapshot, create_notification, init_schema, new_id  # noqa: E402
+from backend.p1.db import AnalysisJob, Artifact, ImportBatch, Notification, Observation, SessionLocal, Snapshot, create_notification, init_schema, json_hash, new_id, now_iso  # noqa: E402
 from backend.p1_app import app  # noqa: E402
 from backend.p2_worker import run_job_once  # noqa: E402
 
@@ -27,17 +27,29 @@ def schema() -> None:
 
 
 def add_job(*, engine_mode: str = "demo") -> str:
+    artifact_id = new_id("artifact")
+    import_id = new_id("imp")
+    observation_id = new_id("obs")
     snapshot_id = new_id("snap")
     job_id = new_id("job")
+    timestamp = now_iso()
+    artifact_hash = uuid.uuid4().hex + "0" * 32
+    manifest = {
+        "schema_version": "snapshot-v1", "import_ids": [import_id], "observation_ids": [observation_id],
+        "source_sha256": [artifact_hash], "counts": {"imports": 1, "observations": 1},
+    }
     with SessionLocal.begin() as session:
+        session.add(Artifact(id=artifact_id, project_id="SYNTHETIC-PROJECT", source_type="manual_file", filename=f"{import_id}.csv", file_type="csv", sha256=artifact_hash, size_bytes=120, storage_path="controlled", received_at=timestamp, received_by="p6-test", metadata_json={"synthetic": True}))
+        session.add(ImportBatch(id=import_id, project_id="SYNTHETIC-PROJECT", farm_id="SYN-FARM-01", pond_id="SYN-POND-01", cycle_id="SYN-CYCLE-01", artifact_id=artifact_id, purpose="monitoring", mapping_version="p6-test", status="QC_PASS", created_by="p6-test", created_at=timestamp, preview_json={}, qc_summary_json={"PASS": 1}))
+        session.add(Observation(id=observation_id, project_id="SYNTHETIC-PROJECT", farm_id="SYN-FARM-01", pond_id="SYN-POND-01", cycle_id="SYN-CYCLE-01", study_id=None, source_id=f"file:{artifact_hash}", source_type="manual_file", artifact_id=artifact_id, import_id=import_id, device_id="SYN-DEVICE-001", event_id=observation_id, sequence_no=1, channel_id="SYN-SAL", variable_code="salinity", value=20.0, unit="g/kg", observed_at_utc=timestamp, observed_at_raw=timestamp, offset_minutes=0, received_at=timestamp, available_at=timestamp, qc_at=timestamp, qc_status="PASS", qc_reasons=[], source_row_no=1, calibration_version="SYNTHETIC_ONLY", mapping_version="p6-test", raw_payload={}, content_hash=uuid.uuid4().hex + "0" * 32, dedupe_key=uuid.uuid4().hex + "0" * 32))
         session.add(Snapshot(
             id=snapshot_id,
             project_id="SYNTHETIC-PROJECT",
             name="P6 notification snapshot",
             created_by="pi-1",
-            created_at="2026-12-05T00:00:00+00:00",
-            manifest_json={"origin": "SYNTHETIC_ONLY"},
-            manifest_sha256="1" * 64,
+            created_at=timestamp,
+            manifest_json=manifest,
+            manifest_sha256=json_hash(manifest),
         ))
         session.add(AnalysisJob(
             id=job_id,
