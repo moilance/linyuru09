@@ -256,6 +256,21 @@ button:disabled { cursor: not-allowed; }
 .gate-check p { color: var(--muted-strong); font-size: 10px; line-height: 1.6; margin: 9px 0 0; }
 .release-gate-panel > .lock-note { margin: 16px 24px 0; }
 .research-status-panel .panel-head { padding-bottom: 15px; }
+.lifecycle-panel { overflow: hidden; padding-bottom: 22px; }
+.lifecycle-panel .panel-head { align-items: center; }
+.lifecycle-list { padding: 0 24px; }
+.lifecycle-row { display: grid; grid-template-columns: 14px minmax(0, 1fr); gap: 13px; align-items: start; padding: 15px 0; border-top: 1px solid var(--line); }
+.lifecycle-marker { width: 12px; height: 12px; margin-top: 3px; border: 3px solid #b8d8cc; border-radius: 50%; background: var(--paper); box-shadow: 0 0 0 4px var(--accent-soft); }
+.lifecycle-marker.lifecycle-failed { border-color: #d99397; background: var(--danger-soft); box-shadow: 0 0 0 4px var(--danger-soft); }
+.lifecycle-marker.lifecycle-running { border-color: #d4a75d; background: var(--warning-soft); box-shadow: 0 0 0 4px var(--warning-soft); }
+.lifecycle-copy { min-width: 0; }
+.lifecycle-top { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; }
+.lifecycle-top strong { color: var(--ink-strong); font-size: 12px; }
+.lifecycle-meta { display: flex; flex-wrap: wrap; gap: 12px; margin-top: 7px; color: var(--muted); font-size: 9px; }
+.lifecycle-meta code { color: var(--accent-strong); }
+.lifecycle-copy p { color: var(--muted-strong); font-size: 10px; line-height: 1.6; margin: 8px 0 0; }
+.lifecycle-empty { margin: 0 24px; padding: 20px 0; }
+.lifecycle-note { margin: 15px 24px 0; }
 .job-detail { padding: 0 24px 24px; }
 .job-line { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .job-line > span:first-child { color: var(--muted); font-size: 10px; }
@@ -534,6 +549,8 @@ button:active { transform: translateY(1px); }
   .gate-check-list { grid-template-columns: 1fr; padding-left: 18px; padding-right: 18px; }
   .release-gate-panel > .lock-note { margin-left: 18px; margin-right: 18px; }
   .job-detail { padding-left: 18px; padding-right: 18px; }
+  .lifecycle-list { padding-left: 18px; padding-right: 18px; }
+  .lifecycle-empty, .lifecycle-note { margin-left: 18px; margin-right: 18px; }
   .job-line { flex-wrap: wrap; }
   .job-line strong { flex-basis: 100%; order: 3; }
   .job-meta { display: grid; gap: 8px; }
