@@ -48,6 +48,12 @@ def test_iot_persists_before_ack_and_dedupes():
     assert second.status_code == 202 and second.json()["counts"]["duplicate"] == 1
 
 
+def test_iot_sequence_overflow_is_rejected_by_contract():
+    event = {"schema_version": "0.1-proposed", "device_id": "SYN-DEVICE-OVERFLOW", "event_id": "OVERFLOW-EVENT-1", "sequence_no": 2_147_483_648, "observed_at": "2026-12-05T09:00:00+08:00", "measurements": [{"channel_id": "SYN-SAL", "variable_code": "salinity", "value": 20.0, "unit": "g/kg"}], "firmware_version": "SYNTHETIC_ONLY"}
+    response = client.post("/api/v1/iot/events", json=event, headers={**HEADERS, "X-Device-Token": "synthetic-token"})
+    assert response.status_code == 422
+
+
 def test_invalid_timezone_and_unknown_unit_are_not_qualified():
     content = b"observed_at,variable_code,value,unit\n2026-12-05 09:00:00,salinity,20,unknown\n"
     preflight = client.post("/api/v1/imports/preflight", files={"file": ("bad.csv", content, "text/csv")}, data={"project_id": "SYNTHETIC-PROJECT", "farm_id": "SYN-FARM-01", "pond_id": "SYN-POND-01"}, headers=HEADERS)
