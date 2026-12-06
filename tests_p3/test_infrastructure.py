@@ -20,6 +20,7 @@ from backend.p1.db import AnalysisJob, SessionLocal, Snapshot, init_schema, new_
 from backend.p3_dispatch import dispatch_pending_once, enqueue_job  # noqa: E402
 from backend.p3_runtime import acquire_lease, scheduler_once, watchdog_once  # noqa: E402
 import backend.p3_dispatch as dispatch_module  # noqa: E402
+import backend.p3_celery as celery_module  # noqa: E402
 
 # The full test suite imports the shared settings singleton before this module;
 # inject the ephemeral test secret without adding a source-controlled fallback.
@@ -101,6 +102,35 @@ def test_dispatch_can_target_one_job_and_explicit_queue(monkeypatch: pytest.Monk
     assert dispatched == [(target.id, target_outbox.id, "p14-aqua-research")]
     assert target_outbox.status == "DISPATCHED"
     assert first_outbox.status == "PENDING"
+
+
+def test_broker_probe_is_fail_closed_and_does_not_dispatch(monkeypatch: pytest.MonkeyPatch):
+    class FakeConnection:
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_args):
+            return False
+
+        def ensure_connection(self, **_kwargs):
+            return None
+
+    class FakeApp:
+        def connection_for_read(self):
+            return FakeConnection()
+
+    original_url = settings.celery_broker_url
+    object.__setattr__(settings, "celery_broker_url", "amqp://test-broker/vhost")
+    monkeypatch.setattr(celery_module, "celery_app", FakeApp())
+    assert celery_module.broker_connected() is True
+
+    class BrokenConnection(FakeConnection):
+        def ensure_connection(self, **_kwargs):
+            raise ConnectionError("broker unavailable")
+
+    monkeypatch.setattr(celery_module, "celery_app", type("BrokenApp", (), {"connection_for_read": lambda _self: BrokenConnection()})())
+    assert celery_module.broker_connected() is False
+    object.__setattr__(settings, "celery_broker_url", original_url)
 
 
 def test_scheduler_lease_is_single_holder_and_outbox_dispatch_is_separate(monkeypatch: pytest.MonkeyPatch):
