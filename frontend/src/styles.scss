@@ -159,10 +159,42 @@ button:disabled { cursor: not-allowed; }
 .permission-lock { color: var(--warning); border: 1px solid #ecd6ad; background: var(--warning-soft); border-radius: var(--radius-sm); padding: 10px 11px; margin-top: 19px; font-size: 10px; line-height: 1.6; }
 .intake-block.is-locked, .iot-block.is-locked { opacity: .65; }
 
-.notice { position: fixed; z-index: 4; top: 20px; left: 50%; transform: translateX(-50%); max-width: min(560px, 90vw); color: #145246; background: #effaf5; border: 1px solid #a8d7c7; padding: 12px 15px; border-radius: 999px; font-size: 11px; box-shadow: var(--shadow-lg); }
-.notice button { color: var(--accent-strong); background: transparent; border: 0; margin-left: 15px; }
+.notice { position: fixed; z-index: 4; top: 20px; left: 50%; transform: translateX(-50%); max-width: min(560px, 90vw); color: #145246; background: #effaf5; border: 1px solid #a8d7c7; padding: 12px 15px; border-radius: 999px; font-size: 11px; box-shadow: var(--shadow-lg); pointer-events: none; }
+.notice button { color: var(--accent-strong); background: transparent; border: 0; margin-left: 15px; pointer-events: auto; }
 .footer { padding: 18px clamp(24px, 4vw, 68px) 28px; display: flex; justify-content: space-between; gap: 20px; color: #7e9690; font-size: 9px; line-height: 1.5; }
 .footer a { color: var(--accent-strong); }
+
+.intake-workspace, .quality-workspace, .series-workspace { display: grid; gap: 16px; }
+.intake-hero, .quality-hero, .series-hero { min-height: 220px; display: grid; grid-template-columns: minmax(0, 1fr) 190px; gap: 26px; align-items: center; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--paper); box-shadow: var(--shadow-lg); padding: 34px clamp(26px, 4vw, 48px); }
+.intake-hero h2, .quality-hero h2, .series-hero h2 { color: var(--ink-strong); font-size: clamp(32px, 3vw, 44px); font-weight: 620; line-height: 1.1; letter-spacing: -.045em; margin: 14px 0 14px; }
+.intake-hero p, .quality-hero p, .series-hero p { max-width: 700px; color: var(--muted-strong); line-height: 1.8; font-size: 13px; margin: 0; }
+.intake-hero-metric, .quality-summary, .series-hero-metric { justify-self: end; text-align: right; border-left: 1px solid var(--line); padding-left: 25px; }
+.intake-hero-metric strong, .quality-summary strong, .series-hero-metric strong { display: block; color: var(--accent-strong); font-size: 42px; line-height: 1; font-weight: 620; }
+.intake-hero-metric span, .quality-summary span, .series-hero-metric span, .intake-hero-metric small { display: block; color: var(--muted); font-size: 10px; margin-top: 8px; }
+.intake-work-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 16px; }
+.iot-contract { display: grid; gap: 11px; margin: 23px 0; }
+.iot-contract div { display: flex; justify-content: space-between; gap: 18px; border-top: 1px solid var(--line); padding-top: 11px; }
+.iot-contract span, .provenance-grid span, .quality-detail-grid span { color: var(--muted); font-size: 9px; letter-spacing: .06em; }
+.iot-contract strong, .provenance-grid strong, .quality-detail-grid strong { color: var(--ink-strong); font-size: 11px; overflow-wrap: anywhere; text-align: right; }
+.intake-batches-panel, .quality-table-panel, .quality-detail-panel, .provenance-panel { padding-bottom: 18px; }
+.batch-table { display: grid; padding: 0 24px; }
+.batch-table-row { display: flex; align-items: center; justify-content: space-between; gap: 14px; width: 100%; border: 0; border-top: 1px solid var(--line); background: transparent; padding: 14px 0; text-align: left; }
+.batch-table-row:hover { background: var(--paper-soft); }
+.batch-table-row > span:first-child { min-width: 0; flex: 1; }
+.batch-table-row strong, .batch-table-row small { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.batch-table-row strong { color: var(--ink-strong); font-size: 11px; }
+.batch-table-row small { color: var(--muted); font-size: 9px; margin-top: 5px; }
+.provenance-grid, .quality-detail-grid { display: grid; grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 12px 18px; padding: 0 24px; }
+.provenance-grid div, .quality-detail-grid div { min-width: 0; display: grid; gap: 6px; border-top: 1px solid var(--line); padding-top: 10px; }
+.provenance-panel > .lock-note, .quality-detail-panel > .lock-note { margin-left: 24px; margin-right: 24px; }
+.quality-kpi-grid { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 12px; }
+.quality-kpi-grid .panel { padding: 20px; }
+.quality-kpi-grid span, .quality-kpi-grid small { display: block; color: var(--muted); font-size: 9px; letter-spacing: .05em; }
+.quality-kpi-grid strong { display: block; color: var(--ink-strong); font-size: 30px; margin: 11px 0 6px; }
+.quality-kpi-grid small { letter-spacing: 0; line-height: 1.5; }
+.series-chart-panel { overflow: hidden; }
+.series-chart-wrap { height: 480px; padding: 0 14px; }
+.series-workspace > .lock-note { margin-top: 0; }
 
 .research-workspace { display: grid; gap: 16px; }
 .research-hero { min-height: 246px; display: grid; grid-template-columns: minmax(0, 1fr) 210px; gap: 32px; align-items: center; border: 1px solid var(--line); border-radius: var(--radius-lg); background: var(--paper); box-shadow: var(--shadow-lg); padding: 34px clamp(28px, 4vw, 48px); }
@@ -405,6 +437,14 @@ button:active { transform: translateY(1px); }
   .table-note { padding-left: 18px; padding-right: 18px; }
   .footer { display: block; padding-left: 20px; padding-right: 20px; }
   .footer span { display: block; margin-top: 5px; }
+  .intake-hero, .quality-hero, .series-hero { display: block; padding: 28px 24px; }
+  .intake-hero h2, .quality-hero h2, .series-hero h2 { font-size: 34px; }
+  .intake-hero-metric, .quality-summary, .series-hero-metric { border-left: 0; border-top: 1px solid var(--line); margin-top: 24px; padding: 18px 0 0; text-align: left; }
+  .intake-work-grid, .quality-kpi-grid { grid-template-columns: 1fr; }
+  .batch-table { padding-left: 18px; padding-right: 18px; }
+  .provenance-grid, .quality-detail-grid { grid-template-columns: 1fr; padding-left: 18px; padding-right: 18px; }
+  .provenance-panel > .lock-note, .quality-detail-panel > .lock-note { margin-left: 18px; margin-right: 18px; }
+  .series-chart-wrap { height: 360px; }
   .research-hero { display: block; padding: 28px 24px; }
   .research-hero h2 { font-size: 34px; }
   .notification-hero { display: block; padding: 28px 24px; }

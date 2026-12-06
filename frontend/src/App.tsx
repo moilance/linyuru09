@@ -6,13 +6,15 @@ import { CAPABILITY_LABELS, capabilitiesForRole, hasCapability, type Capability 
 
 type Dashboard = {
   counts: { observations_total: number; observations_qc_pass: number }
-  imports: Array<{ id: string; filename?: string; status: string; created_at: string; qc_summary_json?: Record<string, number> }>
+  imports: ImportBatch[]
   kpi_state: string
   scientific_notice: string
 }
 
 type FigurePayload = { figure: any; points: number; variable_code: string; no_data_is_not_zero: boolean }
-type ImportResponse = { import: { id: string; status: string }; preflight?: { status: string }; counts?: Record<string, number>; source_provenance?: { sha256: string } }
+type ImportBatch = { id: string; status: string; created_at: string; filename?: string; farm_id?: string | null; pond_id?: string | null; cycle_id?: string | null; created_by?: string; submitted_by?: string | null; submitted_at?: string | null; duplicate_of?: string | null; mapping_version?: string; qc_summary_json?: Record<string, number | string> }
+type ImportDetail = { import: ImportBatch; artifact: { id: string; filename: string; file_type: string; sha256: string; size_bytes: number; received_at: string; received_by: string; source_type: string }; source_provenance: { source_id: string; sha256: string; received_at: string; received_by: string; mapping_version: string; original_retained_read_only: boolean }; preflight?: { status: string; duplicate_of?: string | null; formula_cells?: string[]; macro_present?: boolean }; counts?: Record<string, number> }
+type ImportResponse = ImportDetail
 type ResearchJob = { id: string; status: string; job_type: string; created_at: string; claimed_at?: string | null; heartbeat_at?: string | null; result_json?: Record<string, unknown> | null }
 type ModelCard = { cohort: string; tier: string; model_type?: string; train_n?: number; selected_C?: number; feature_count?: number; features?: string[]; data_origin?: string }
 type ResearchMetric = { cohort: string; partition: string; tier: string; n?: number; events?: number; brier?: number; auc?: number; ap?: number; log_loss?: number; origin?: string }
@@ -124,6 +126,30 @@ function OperationsWorkspace({ operations, loading, onRefresh }: { operations: O
   )
 }
 
+function ImportStatus({ status }: { status: string }) {
+  return <span className={`pill ${status.toLowerCase()}`}>{status}</span>
+}
+
+function IntakeWorkspace({ dashboard, canImport, userRole, file, onFileChange, preflight, busy, onPreflight, onSubmit, onIoT, onSelectImport, selectedImport }: { dashboard: Dashboard | null; canImport: boolean; userRole: string; file: File | null; onFileChange: (file: File | null) => void; preflight: ImportResponse | null; busy: boolean; onPreflight: () => void; onSubmit: () => void; onIoT: () => void; onSelectImport: (id: string) => void; selectedImport: ImportDetail | null }) {
+  const imports = dashboard?.imports ?? []
+  return <div className="intake-workspace" data-enter>
+    <section className="intake-hero"><div><div className="kicker">P1 / DATA INTAKE</div><h2>資料收件</h2><p>CSV／XLSX 與 IoT 事件共用同一份標準化資料契約。每批資料都保留原始來源、雜湊、project scope 與 QC 狀態。</p></div><div className="intake-hero-metric"><strong>{dashboard?.counts.observations_total ?? '—'}</strong><span>目前 observations</span><small>{dashboard?.counts.observations_qc_pass ?? 0} 筆 QC PASS</small></div></section>
+    <section className="intake-work-grid"><article className="panel intake-panel"><div className="panel-kicker">MANUAL FILE</div><h3>人工檔案收件</h3><p className="muted">先做 preflight，再由使用者確認預覽後寫入 normalized observations。</p>{!canImport && <div className="permission-lock">角色 {userRole} 僅可查看資料，API 仍會拒絕寫入。</div>}<div className={`intake-block ${canImport ? '' : 'is-locked'}`}><label htmlFor="intake-file">CSV / XLSX</label><input id="intake-file" type="file" accept=".csv,.xlsx" disabled={!canImport} onChange={(event) => onFileChange(event.target.files?.[0] ?? null)} /><button className="button-secondary" disabled={!canImport || !file || busy} onClick={onPreflight}>{busy ? '處理中…' : '執行 Preflight'}</button>{preflight && <div className="preflight"><span className="check">✓</span><div><strong>{preflight.import.id}</strong><small>{preflight.preflight?.status ?? preflight.import.status} · SHA-256 {preflight.source_provenance.sha256.slice(0, 12)}…</small></div><button disabled={!canImport || busy} onClick={onSubmit}>確認提交</button></div>}</div></article><article className="panel intake-panel"><div className="panel-kicker">IOT EVENT</div><h3>虛構設備回傳</h3><p className="muted">設備 token、device scope、sequence 與 persist-before-ACK 都由 API 驗證；前端不自行判定收件成功。</p><div className="iot-contract"><div><span>DEVICE</span><strong>SYN-DEVICE-001</strong></div><div><span>MEASUREMENTS</span><strong>salinity · do</strong></div><div><span>FIRMWARE</span><strong>SYNTHETIC_ONLY</strong></div></div><button className="button-outline" disabled={!canImport || busy} onClick={onIoT}>送出 IoT 事件</button><div className="lock-note">回應只代表資料已持久化；不代表研究結果或養殖管理建議已發布。</div></article></section>
+    <section className="panel intake-batches-panel" aria-label="資料收件批次"><div className="panel-head"><div><div className="panel-kicker">PROJECT-SCOPED INTAKE</div><h3>收件批次</h3></div><span className="source-badge">{imports.length} visible</span></div>{imports.length ? <div className="batch-table">{imports.map((item) => <button className="batch-table-row" key={item.id} onClick={() => onSelectImport(item.id)}><span><strong>{item.filename ?? item.id}</strong><small>{item.id} · {formatDate(item.created_at)}</small></span><ImportStatus status={item.status} /></button>)}</div> : <div className="empty">目前 project 尚無收件批次。</div>}</section>
+    {selectedImport && <section className="panel provenance-panel" aria-label="原始來源追溯"><div className="panel-head"><div><div className="panel-kicker">SOURCE PROVENANCE</div><h3>{selectedImport.artifact.filename}</h3></div><ImportStatus status={selectedImport.import.status} /></div><div className="provenance-grid"><div><span>SHA-256</span><strong>{selectedImport.source_provenance.sha256}</strong></div><div><span>SOURCE ID</span><strong>{selectedImport.source_provenance.source_id}</strong></div><div><span>RECEIVED BY</span><strong>{selectedImport.source_provenance.received_by}</strong></div><div><span>MAPPING</span><strong>{selectedImport.source_provenance.mapping_version}</strong></div></div><div className="lock-note">原始檔案以唯讀方式保留；目前僅作資料收件與 QC，不會解除科研發布鎖。</div></section>}
+  </div>
+}
+
+function QualityWorkspace({ dashboard, selectedImport, onSelectImport }: { dashboard: Dashboard | null; selectedImport: ImportDetail | null; onSelectImport: (id: string) => void }) {
+  const imports = dashboard?.imports ?? []
+  const counts = imports.reduce<Record<string, number>>((result, item) => { result[item.status] = (result[item.status] ?? 0) + 1; return result }, {})
+  return <div className="quality-workspace" data-enter><section className="quality-hero"><div><div className="kicker">P1 / QUALITY CONTROL</div><h2>品質管理</h2><p>只呈現 API 與資料庫回傳的批次狀態、QC 計數與原始來源，不將缺少資料誤判成零。</p></div><div className="quality-summary"><strong>{dashboard?.counts.observations_qc_pass ?? 0}</strong><span>QC PASS observations</span></div></section><section className="quality-kpi-grid"><article className="panel"><span>QC_PASS</span><strong>{counts.QC_PASS ?? 0}</strong><small>可供時間序列與快照審查</small></article><article className="panel"><span>QC_REVIEW</span><strong>{counts.QC_REVIEW ?? 0}</strong><small>需要人工檢查</small></article><article className="panel"><span>QC_REJECT</span><strong>{counts.QC_REJECT ?? 0}</strong><small>不進入合格序列</small></article><article className="panel"><span>PREFLIGHTED</span><strong>{counts.PREFLIGHTED ?? 0}</strong><small>尚待使用者確認提交</small></article></section><section className="panel quality-table-panel" aria-label="批次品質狀態"><div className="panel-head"><div><div className="panel-kicker">QC STATUS FROM API</div><h3>批次品質狀態</h3></div><span className="source-badge">project scoped</span></div>{imports.length ? <div className="batch-table">{imports.map((item) => <button className="batch-table-row" key={item.id} onClick={() => onSelectImport(item.id)}><span><strong>{item.filename ?? item.id}</strong><small>{item.qc_summary_json ? Object.entries(item.qc_summary_json).map(([key, value]) => `${key} ${value}`).join(' · ') : '尚未提交 QC 計數'}</small></span><ImportStatus status={item.status} /></button>)}</div> : <div className="empty">目前沒有可檢查的批次。</div>}</section>{selectedImport && <section className="panel quality-detail-panel" aria-label="批次品質詳細資料"><div className="panel-head"><div><div className="panel-kicker">BATCH DETAIL</div><h3>{selectedImport.import.id}</h3></div><ImportStatus status={selectedImport.import.status} /></div><div className="quality-detail-grid">{Object.entries(selectedImport.import.qc_summary_json ?? {}).map(([key, value]) => <div key={key}><span>{key}</span><strong>{String(value)}</strong></div>)}<div><span>ORIGINAL RETAINED</span><strong>{selectedImport.source_provenance.original_retained_read_only ? 'YES' : 'CHECK'}</strong></div></div><div className="lock-note">QC 結果與 source provenance 來自 API；未通過的資料不會被繪製為合格時間序列。</div></section>}</div>
+}
+
+function TimeSeriesWorkspace({ figure, variable, onVariableChange, loading }: { figure: FigurePayload | null; variable: string; onVariableChange: (value: string) => void; loading: boolean }) {
+  return <div className="series-workspace" data-enter><section className="series-hero"><div><div className="kicker">P1 / QUALIFIED OBSERVATIONS</div><h2>時間序列</h2><p>圖表只讀取目前 project／farm scope 內、QC PASS 的 observations；缺少資料不補零，也不平滑跨越缺口。</p></div><div className="series-hero-metric"><strong>{figure?.points ?? 0}</strong><span>qualified points</span></div></section><section className="panel series-chart-panel" aria-label="合格觀測時間序列"><div className="panel-head"><div><div className="panel-kicker">PLOTLY / POSTGRESQL QUERY</div><h3>{figure?.variable_code ?? variable} 合格觀測</h3></div><select value={variable} onChange={(event) => onVariableChange(event.target.value)} aria-label="選擇變項"><option value="salinity">鹽度 · g/kg</option><option value="do">溶氧 · mg/L</option><option value="temperature">水溫 · degC</option></select></div><div className="series-chart-wrap">{figure ? <Plot data={figure.figure.data} layout={{ ...figure.figure.layout, autosize: true }} config={{ responsive: true, displaylogo: false }} useResizeHandler style={{ width: '100%', height: '100%' }} /> : <div className="empty">{loading ? '讀取合格序列…' : '目前 scope 沒有合格觀測。'}</div>}</div><div className="chart-foot"><span><i className="legend-line" /> source: PostgreSQL observation query</span><span>{figure?.points ?? 0} points · no gap smoothing</span></div></section><div className="lock-note">資料來源與 QC 狀態由 API 回傳；此圖不代表模型效能、風險警示或正式發布結果。</div></div>
+}
+
 function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () => Promise<void> }) {
   const roleCapabilities = capabilitiesForRole(user.role)
   const can = (capability: Capability) => hasCapability(user.role, capability)
@@ -133,6 +159,7 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
   const [variable, setVariable] = useState('salinity')
   const [file, setFile] = useState<File | null>(null)
   const [preflight, setPreflight] = useState<ImportResponse | null>(null)
+  const [selectedImport, setSelectedImport] = useState<ImportDetail | null>(null)
   const [jobs, setJobs] = useState<ResearchJob[]>([])
   const [research, setResearch] = useState<ResearchResult | null>(null)
   const [releaseGate, setReleaseGate] = useState<ReleaseGate | null>(null)
@@ -181,6 +208,14 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
     }
   }
 
+  const selectImport = async (importId: string) => {
+    try {
+      setSelectedImport(await api<ImportDetail>(`/api/v1/imports/${importId}`))
+    } catch (error) {
+      setMessage(`批次詳細資料讀取失敗：${(error as Error).message}`)
+    }
+  }
+
   useEffect(() => { refresh().catch((error: Error) => setMessage(error.message)) }, [variable])
 
   const submitImport = async () => {
@@ -191,7 +226,7 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
       const form = new FormData()
       form.append('file', file); form.append('purpose', 'monitoring'); form.append('project_id', 'SYNTHETIC-PROJECT'); form.append('farm_id', 'SYN-FARM-01'); form.append('pond_id', 'SYN-POND-01'); form.append('cycle_id', 'SYN-CYCLE-01')
       const checked = await api<ImportResponse>('/api/v1/imports/preflight', { method: 'POST', body: form })
-      setPreflight(checked); setMessage(`Preflight 完成：${checked.import.id}`)
+      setPreflight(checked); setSelectedImport(checked); setMessage(`Preflight 完成：${checked.import.id}`)
     } catch (error) { setMessage((error as Error).message) } finally { setBusy(false) }
   }
 
@@ -201,7 +236,7 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
     setBusy(true)
     try {
       const result = await api<ImportResponse>(`/api/v1/imports/${preflight.import.id}/submit`, { method: 'POST', body: JSON.stringify({ acknowledge_preview: true }), headers: { 'Content-Type': 'application/json' } })
-      setMessage(`已提交收件：${result.import.status}；原始檔案仍以 SHA-256 追溯。`); setPreflight(result); await refresh()
+      setMessage(`已提交收件：${result.import.status}；原始檔案仍以 SHA-256 追溯。`); setPreflight(result); await refresh(); await selectImport(result.import.id)
     } catch (error) { setMessage((error as Error).message) } finally { setBusy(false) }
   }
 
@@ -209,7 +244,8 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
     if (!can('import')) { setMessage(`角色 ${user.role} 沒有 IoT 收件權限。`); return }
     setBusy(true)
     try {
-      const result = await api<{ status: string; counts: Record<string, number> }>('/api/v1/iot/events', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device-Token': 'synthetic-token' }, body: JSON.stringify({ schema_version: '0.1-proposed', device_id: 'SYN-DEVICE-001', event_id: `UI-${Date.now()}`, sequence_no: Date.now(), observed_at: new Date().toISOString(), measurements: [{ channel_id: 'SYN-SAL', variable_code: 'salinity', value: 20, unit: 'g/kg' }, { channel_id: 'SYN-DO', variable_code: 'do', value: 5.3, unit: 'mg/L' }], firmware_version: 'SYNTHETIC_ONLY' }) })
+      const sequenceNo = Math.floor(Date.now() / 1000)
+      const result = await api<{ status: string; counts: Record<string, number> }>('/api/v1/iot/events', { method: 'POST', headers: { 'Content-Type': 'application/json', 'X-Device-Token': 'synthetic-token' }, body: JSON.stringify({ schema_version: '0.1-proposed', device_id: 'SYN-DEVICE-001', event_id: `UI-${sequenceNo}`, sequence_no: sequenceNo, observed_at: new Date().toISOString(), measurements: [{ channel_id: 'SYN-SAL', variable_code: 'salinity', value: 20, unit: 'g/kg' }, { channel_id: 'SYN-DO', variable_code: 'do', value: 5.3, unit: 'mg/L' }], firmware_version: 'SYNTHETIC_ONLY' }) })
       setMessage(`IoT 已持久化後回應：${result.status}`); await refresh()
     } catch (error) { setMessage((error as Error).message) } finally { setBusy(false) }
   }
@@ -283,7 +319,7 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
           <div className="header-status"><span className="status-dot" />{statusLabel}<span className="auth-identity">{user.role} · {user.projectId}</span><button className="icon-button" title="重新整理" onClick={() => refresh().catch((error: Error) => setMessage(error.message))}>↻</button><button className="logout-button" onClick={() => { void logout() }}>登出</button></div>
         </header>
         {message && <div className="notice" role="status">{message}<button onClick={() => setMessage('')} aria-label="關閉訊息">×</button></div>}
-        {active === '研究工作' ? <div className="content"><ResearchWorkspace jobs={jobs} research={research} releaseGate={releaseGate} loading={researchLoading} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} userRole={user.role} onReview={submitReview} onDownload={downloadResearch} onCreateRevision={createRevision} /></div> : active === '通知中心' ? <div className="content"><NotificationsWorkspace notifications={notifications.notifications} unreadCount={notifications.unread_count} loading={researchLoading} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} onRead={(id) => { api(`/api/v1/notifications/${id}/read`, { method: 'POST' }).then(() => refresh()).catch((error: Error) => setMessage(error.message)) }} onOpenResearch={() => setActive('研究工作')} /></div> : active === '運維驗收' ? <div className="content"><OperationsWorkspace operations={operations} loading={researchLoading} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} /></div> : <div className="content">
+        {active === '資料收件' ? <div className="content"><IntakeWorkspace dashboard={dashboard} canImport={can('import')} userRole={user.role} file={file} onFileChange={setFile} preflight={preflight} busy={busy} onPreflight={submitImport} onSubmit={confirmImport} onIoT={sendSyntheticIoT} onSelectImport={selectImport} selectedImport={selectedImport} /></div> : active === '品質管理' ? <div className="content"><QualityWorkspace dashboard={dashboard} selectedImport={selectedImport} onSelectImport={selectImport} /></div> : active === '時間序列' ? <div className="content"><TimeSeriesWorkspace figure={figure} variable={variable} onVariableChange={setVariable} loading={researchLoading} /></div> : active === '研究工作' ? <div className="content"><ResearchWorkspace jobs={jobs} research={research} releaseGate={releaseGate} loading={researchLoading} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} userRole={user.role} onReview={submitReview} onDownload={downloadResearch} onCreateRevision={createRevision} /></div> : active === '通知中心' ? <div className="content"><NotificationsWorkspace notifications={notifications.notifications} unreadCount={notifications.unread_count} loading={researchLoading} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} onRead={(id) => { api(`/api/v1/notifications/${id}/read`, { method: 'POST' }).then(() => refresh()).catch((error: Error) => setMessage(error.message)) }} onOpenResearch={() => setActive('研究工作')} /></div> : active === '運維驗收' ? <div className="content"><OperationsWorkspace operations={operations} loading={researchLoading} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} /></div> : <div className="content">
           <section className="hero-grid">
             <div className="hero-copy"><div className="kicker">P0 → P1 / DATA TRUST LAYER</div><h2>資料收件與品質狀態</h2><p>人工檔案與虛構設備共用同一份資料契約；平台回傳來源、時間、單位、品質與研究工作狀態。</p><div className="hero-actions"><button className="button-primary" title={can('import') ? '前往資料收件' : '目前角色沒有寫入權限，將以唯讀模式查看'} onClick={() => setActive('資料收件')}>{can('import') ? '開始收件' : '查看收件'} <span>↗</span></button><button className="button-quiet" title="查看目前可見品質狀態" onClick={() => setActive('品質管理')}>查看品質狀態</button></div></div>
             <div className="hero-stamp"><div className="stamp-ring"><strong>P2</strong><span>OUTPUT<br />LOCKED</span></div><p>synthetic fixture<br />verified by API</p></div>
