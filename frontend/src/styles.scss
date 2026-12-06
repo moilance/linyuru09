@@ -288,6 +288,20 @@ button:disabled { cursor: not-allowed; }
 .comparison-table-wrap td:first-child { color: var(--ink-strong); font-weight: 650; }
 .comparison-empty { margin: 0 24px; padding: 22px 0; }
 .comparison-note { margin: 16px 24px 0; }
+.reproducibility-panel { overflow: hidden; padding-bottom: 22px; }
+.reproducibility-panel .panel-head { align-items: center; }
+.reproducibility-grid { display: grid; grid-template-columns: repeat(3, minmax(0, 1fr)); gap: 12px; padding: 0 24px; }
+.reproducibility-grid > div { min-width: 0; border-top: 1px solid var(--line); padding-top: 11px; }
+.reproducibility-grid span { display: block; color: var(--muted); font-size: 8px; letter-spacing: .08em; }
+.reproducibility-grid strong { display: block; color: var(--ink-strong); font-size: 11px; margin-top: 7px; overflow-wrap: anywhere; }
+.reproducibility-grid small { display: block; color: var(--muted); font-size: 9px; line-height: 1.5; margin-top: 5px; overflow-wrap: anywhere; }
+.reproducibility-sources { margin: 20px 24px 0; border-top: 1px solid var(--line); padding-top: 16px; }
+.reproducibility-source-list { display: grid; gap: 0; margin-top: 10px; }
+.reproducibility-source { display: grid; grid-template-columns: minmax(0, 1fr) 170px 170px; gap: 12px; align-items: center; padding: 10px 0; border-top: 1px solid var(--line); }
+.reproducibility-source strong { color: var(--ink-strong); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.reproducibility-source span, .reproducibility-source code { color: var(--muted); font-size: 8px; overflow-wrap: anywhere; }
+.reproducibility-empty { margin: 0 24px; padding: 20px 0; }
+.reproducibility-note { margin: 16px 24px 0; }
 .job-detail { padding: 0 24px 24px; }
 .job-line { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .job-line > span:first-child { color: var(--muted); font-size: 10px; }
@@ -573,6 +587,10 @@ button:active { transform: translateY(1px); }
   .comparison-job { min-width: 0; }
   .comparison-table-wrap { padding-left: 18px; padding-right: 18px; }
   .comparison-empty, .comparison-note { margin-left: 18px; margin-right: 18px; }
+  .reproducibility-grid { grid-template-columns: 1fr 1fr; padding-left: 18px; padding-right: 18px; }
+  .reproducibility-sources { margin-left: 18px; margin-right: 18px; }
+  .reproducibility-source { grid-template-columns: 1fr; gap: 4px; }
+  .reproducibility-empty, .reproducibility-note { margin-left: 18px; margin-right: 18px; }
   .job-line { flex-wrap: wrap; }
   .job-line strong { flex-basis: 100%; order: 3; }
   .job-meta { display: grid; gap: 8px; }
