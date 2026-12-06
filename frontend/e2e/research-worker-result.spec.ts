@@ -88,6 +88,9 @@ test('independent local worker persists verified result for the React workspace'
   await expect(page.locator('.research-result-grid')).toBeVisible({ timeout: 30_000 })
   await expect(page.locator('.research-chart-panel')).toContainText('verified metric rows')
   await expect(page.locator('.model-card-panel')).toContainText('MODEL CARDS')
+  await expect(page.locator('.lifecycle-panel')).toContainText('研究工作生命週期')
+  await expect(page.locator('.lifecycle-panel')).toContainText('ANALYSIS_JOB_RUNNING')
+  await expect(page.locator('.lifecycle-panel')).toContainText('ANALYSIS_JOB_SUCCEEDED')
   await expect(page.locator('.research-workspace')).toContainText('SYNTHETIC_ONLY')
   await expect(page.locator('.release-seal')).toContainText('LOCKED')
 
