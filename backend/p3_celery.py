@@ -48,10 +48,10 @@ def celery_available() -> bool:
     return celery_app is not None
 
 
-def dispatch_task(job_id: str, *, task_id: Optional[str] = None) -> str:
+def dispatch_task(job_id: str, *, task_id: Optional[str] = None, queue: str = "aqua-research") -> str:
     if celery_app is None:
         raise RuntimeError("Celery 套件未安裝；工作已保留於 database outbox。")
-    result = celery_app.send_task("aqua_research.execute_analysis_job", args=[job_id], task_id=task_id, queue="aqua-research")
+    result = celery_app.send_task("aqua_research.execute_analysis_job", args=[job_id], task_id=task_id, queue=queue)
     return str(result.id)
 
 
