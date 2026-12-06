@@ -12,7 +12,7 @@ if (!admin) throw new Error('Missing generated system_admin fixture.')
 
 async function login(page: Page): Promise<void> {
   await page.goto('/')
-  await page.getByRole('button', { name: /使用本機 OIDC 登入/ }).click()
+  await page.getByRole('button', { name: /登入研究平台/ }).click()
   await page.getByRole('textbox', { name: 'Username or email' }).fill(admin.username)
   await page.getByRole('textbox', { name: 'Password' }).fill(admin.password)
   await page.getByRole('button', { name: 'Sign In' }).click()
@@ -26,7 +26,7 @@ test('system admin can distinguish the research workspace from platform manageme
   await expect(page.getByRole('navigation', { name: '平台管理' })).toBeVisible()
   await expect(page.getByRole('heading', { name: '研究資料工作台', level: 2 })).toBeVisible()
   await expect(page.getByRole('region', { name: '研究工作流程' })).toContainText('收進資料')
-  await expect(page.locator('.workspace-hero .release-lock')).toContainText('研究結果不可發布')
+  await expect(page.locator('.workspace-hero .release-lock')).toContainText('研究結果鎖定')
 
   await page.getByRole('button', { name: '失敗任務', exact: true }).click()
   await expect(page.getByRole('heading', { name: '失敗任務', level: 2 })).toBeVisible()

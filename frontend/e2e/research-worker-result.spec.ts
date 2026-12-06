@@ -18,7 +18,7 @@ if (!importer || !pi) throw new Error('Missing generated importer or PI fixture.
 
 async function login(page: Page, fixture: RoleFixture): Promise<void> {
   await page.goto('/')
-  await page.getByRole('button', { name: /使用本機 OIDC 登入/ }).click()
+  await page.getByRole('button', { name: /登入研究平台/ }).click()
   await page.getByRole('textbox', { name: 'Username or email' }).fill(fixture.username)
   await page.getByRole('textbox', { name: 'Password' }).fill(fixture.password)
   await page.getByRole('button', { name: 'Sign In' }).click()
@@ -62,7 +62,7 @@ test('independent local worker persists verified result for the React workspace'
   await page.getByRole('button', { name: '確認提交', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('已提交收件：QC_PASS')
   await page.getByRole('button', { name: '登出' }).click()
-  await expect(page.getByRole('button', { name: /使用本機 OIDC 登入/ })).toBeVisible()
+  await expect(page.getByRole('button', { name: /登入研究平台/ })).toBeVisible()
 
   await login(page, pi)
   await page.getByRole('button', { name: '研究工作', exact: true }).click()
@@ -94,7 +94,7 @@ test('independent local worker persists verified result for the React workspace'
   await expect(page.locator('.lifecycle-panel')).toContainText('ANALYSIS_JOB_RUNNING')
   await expect(page.locator('.lifecycle-panel')).toContainText('ANALYSIS_JOB_SUCCEEDED')
   await expect(page.locator('.comparison-panel')).toContainText('研究工作比較')
-  await expect(page.locator('.comparison-panel')).toContainText('metric rows 來自已驗證研究工作')
+  await expect(page.locator('.comparison-panel')).toContainText('metric rows來自已驗證研究工作')
   await expect(page.locator('.reproducibility-panel')).toContainText('研究來源與可重現性')
   await expect(page.locator('.reproducibility-panel')).toContainText('SOURCE ARTIFACT INDEX')
   await expect(page.getByRole('button', { name: '下載 JSON dossier', exact: true })).toBeVisible()

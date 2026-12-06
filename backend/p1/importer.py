@@ -24,14 +24,18 @@ VARIABLE_ALIASES: dict[str, str] = {
     "do": "do", "do_mg_l": "do", "dissolved_oxygen": "do", "dissolved_oxygen_mg_l": "do", "oxygen": "do", "溶氧": "do",
     "temperature": "temperature", "temperature_c": "temperature", "temp": "temperature", "water_temp": "temperature", "水溫": "temperature",
     "ph": "ph", "p_h": "ph",
+    "turbidity": "turbidity", "turbidity_ntu": "turbidity", "ntu": "turbidity", "濁度": "turbidity",
+    "nitrate": "nitrate", "nitrate_mg_l": "nitrate", "no3": "nitrate", "硝酸鹽": "nitrate",
 }
 UNIT_ALIASES: dict[str, dict[str, tuple[str, float]]] = {
     "salinity": {"g/kg": ("g/kg", 1.0), "gkg": ("g/kg", 1.0), "ppt": ("g/kg", 1.0)},
     "do": {"mg/l": ("mg/L", 1.0), "mg_l": ("mg/L", 1.0), "mg/liter": ("mg/L", 1.0)},
     "temperature": {"c": ("degC", 1.0), "°c": ("degC", 1.0), "degc": ("degC", 1.0)},
     "ph": {"ph": ("pH", 1.0), "unitless": ("pH", 1.0)},
+    "turbidity": {"ntu": ("NTU", 1.0)},
+    "nitrate": {"mg/l": ("mg/L", 1.0), "mg_l": ("mg/L", 1.0), "mg/liter": ("mg/L", 1.0)},
 }
-DEFAULT_UNIT = {"salinity": "g/kg", "do": "mg/L", "temperature": "degC", "ph": "pH"}
+DEFAULT_UNIT = {"salinity": "g/kg", "do": "mg/L", "temperature": "degC", "ph": "pH", "turbidity": "NTU", "nitrate": "mg/L"}
 FIELD_ALIASES: dict[str, set[str]] = {
     "observed_at": {"observed_at", "timestamp", "datetime", "observed_time", "time"},
     "device_id": {"device_id", "device", "sensor_id"},

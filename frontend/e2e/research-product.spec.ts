@@ -11,7 +11,7 @@ if (!admin) throw new Error('Missing generated system_admin fixture.')
 
 async function login(page: Page): Promise<void> {
   await page.goto('/')
-  await page.getByRole('button', { name: /使用本機 OIDC 登入/ }).click()
+  await page.getByRole('button', { name: /登入研究平台/ }).click()
   await page.getByRole('textbox', { name: 'Username or email' }).fill(admin.username)
   await page.getByRole('textbox', { name: 'Password' }).fill(admin.password)
   await page.getByRole('button', { name: 'Sign In' }).click()
@@ -28,8 +28,8 @@ test('research workspace exposes a product-grade species catalog and traceable r
   await expect(page.locator('.demo-species-explorer')).toContainText('文蛤')
   await expect(page.locator('.demo-species-explorer')).toContainText('牡蠣')
   await expect(page.locator('.demo-species-explorer')).toContainText('大型藻類')
-  await expect(page.locator('.demo-species-explorer')).toContainText('SYNTHETIC_ONLY')
-  await expect(page.locator('.demo-species-explorer')).toContainText('研究結果不可發布')
+  await expect(page.locator('.demo-species-explorer')).toContainText('本機測試資料')
+  await expect(page.locator('.demo-species-explorer')).toContainText('研究結果鎖定')
 
   await page.getByRole('button', { name: /文蛤/ }).click()
   await expect(page.locator('.demo-species-detail')).toContainText('文蛤')
