@@ -859,6 +859,81 @@ def get_research_result(job_id: str, principal: Principal = Depends(get_principa
     }
 
 
+@app.get("/api/v1/research-runs/compare")
+def compare_research_runs(
+    job_ids: Optional[str] = Query(default=None, max_length=2000),
+    principal: Principal = Depends(get_principal),
+    session: Session = Depends(db_session),
+) -> dict[str, Any]:
+    """Compare persisted, verified research runs without calculating in the browser."""
+    require(principal, "read")
+    requested_ids = list(dict.fromkeys(item.strip() for item in (job_ids or "").split(",") if item.strip()))
+    query = select(AnalysisJob).where(AnalysisJob.project_id == principal.project_id, AnalysisJob.status == "SUCCEEDED")
+    if requested_ids:
+        query = query.where(AnalysisJob.id.in_(requested_ids))
+    else:
+        query = query.limit(8)
+    jobs = list(session.scalars(query.order_by(AnalysisJob.created_at.desc())))
+    if requested_ids and {job.id for job in jobs} != set(requested_ids):
+        raise HTTPException(status_code=404, detail="有研究工作不存在或不在目前 project scope。")
+
+    categories = sorted({
+        f"{row.get('cohort')} · {row.get('partition')} · {row.get('tier')}"
+        for job in jobs
+        for row in (job.result_json or {}).get("metrics", [])
+        if row.get("brier") is not None
+    })
+    figure = go.Figure()
+    runs: list[dict[str, Any]] = []
+    metric_rows: list[dict[str, Any]] = []
+    for job in jobs:
+        result = job.result_json or {}
+        if result.get("origin") != "SYNTHETIC_ONLY" or result.get("scientific_release") is not False or result.get("prediction_release") is not False:
+            raise HTTPException(status_code=409, detail="研究工作未符合 SYNTHETIC_ONLY release lock。")
+        metrics = result.get("metrics", [])
+        values_by_category = {
+            f"{row.get('cohort')} · {row.get('partition')} · {row.get('tier')}": row.get("brier")
+            for row in metrics
+            if row.get("brier") is not None
+        }
+        values = [values_by_category.get(category) for category in categories]
+        figure.add_trace(go.Bar(
+            name=job.id,
+            x=categories,
+            y=values,
+            customdata=[[job.snapshot_id, job.id] for _ in categories],
+            hovertemplate="%{x}<br>Brier=%{y:.4f}<br>job=%{customdata[1]}<br>snapshot=%{customdata[0]}<extra></extra>",
+        ))
+        verification = result.get("verification", {})
+        runs.append({
+            "job_id": job.id,
+            "job_type": job.job_type,
+            "snapshot_id": job.snapshot_id,
+            "created_at": job.created_at,
+            "origin": result.get("origin"),
+            "verification_status": "VERIFIED" if verification.get("database_integrity") in {True, "ok"} else "CHECK",
+            "metrics_count": len(metrics),
+            "model_card_count": len(result.get("model_cards", [])),
+            "release_state": "LOCKED",
+        })
+        metric_rows.extend({"job_id": job.id, **row} for row in metrics)
+    figure.update_layout(
+        template="plotly_white", title="合成驗證工作比較｜Brier score",
+        xaxis_title="cohort · partition · tier", yaxis_title="Brier score（越低越好）",
+        barmode="group", margin=dict(l=48, r=24, t=56, b=110),
+    )
+    return {
+        "runs": runs,
+        "metrics": metric_rows,
+        "figure": figure.to_plotly_json(),
+        "scope": principal.project_id,
+        "source": "verified research output / metrics.csv",
+        "release_state": "LOCKED",
+        "scientific_release": False,
+        "prediction_release": False,
+    }
+
+
 def _reviewable_job(job_id: str, principal: Principal, session: Session) -> tuple[AnalysisJob, dict[str, Any], Optional[ReviewDecision]]:
     require(principal, "read")
     job = session.get(AnalysisJob, job_id)

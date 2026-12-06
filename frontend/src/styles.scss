@@ -271,6 +271,23 @@ button:disabled { cursor: not-allowed; }
 .lifecycle-copy p { color: var(--muted-strong); font-size: 10px; line-height: 1.6; margin: 8px 0 0; }
 .lifecycle-empty { margin: 0 24px; padding: 20px 0; }
 .lifecycle-note { margin: 15px 24px 0; }
+.comparison-panel { overflow: hidden; padding-bottom: 22px; }
+.comparison-panel .panel-head { align-items: center; }
+.comparison-controls { display: flex; align-items: flex-end; justify-content: space-between; gap: 18px; padding: 0 24px 18px; }
+.comparison-job-list { min-width: 0; display: flex; flex-wrap: wrap; gap: 8px; }
+.comparison-job { min-width: 190px; display: flex; align-items: flex-start; gap: 8px; padding: 9px 10px; border: 1px solid var(--line); border-radius: var(--radius-sm); background: var(--paper-soft); }
+.comparison-job input { margin-top: 2px; accent-color: var(--accent); }
+.comparison-job span { min-width: 0; display: grid; gap: 4px; }
+.comparison-job strong { color: var(--ink-strong); font-size: 10px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.comparison-job small { color: var(--muted); font-size: 8px; }
+.comparison-chart-wrap { height: 330px; padding: 0 10px; }
+.comparison-table-wrap { overflow-x: auto; padding: 0 24px; }
+.comparison-table-wrap table { border-collapse: collapse; width: 100%; min-width: 580px; color: var(--muted-strong); font-size: 9px; }
+.comparison-table-wrap th { color: var(--muted); font-size: 8px; font-weight: 700; letter-spacing: .06em; text-align: left; padding: 0 0 9px; }
+.comparison-table-wrap td { border-top: 1px solid var(--line); padding: 9px 8px 9px 0; white-space: nowrap; }
+.comparison-table-wrap td:first-child { color: var(--ink-strong); font-weight: 650; }
+.comparison-empty { margin: 0 24px; padding: 22px 0; }
+.comparison-note { margin: 16px 24px 0; }
 .job-detail { padding: 0 24px 24px; }
 .job-line { display: flex; align-items: center; gap: 10px; min-width: 0; }
 .job-line > span:first-child { color: var(--muted); font-size: 10px; }
@@ -551,6 +568,11 @@ button:active { transform: translateY(1px); }
   .job-detail { padding-left: 18px; padding-right: 18px; }
   .lifecycle-list { padding-left: 18px; padding-right: 18px; }
   .lifecycle-empty, .lifecycle-note { margin-left: 18px; margin-right: 18px; }
+  .comparison-controls { display: grid; align-items: stretch; padding-left: 18px; padding-right: 18px; }
+  .comparison-job-list { display: grid; }
+  .comparison-job { min-width: 0; }
+  .comparison-table-wrap { padding-left: 18px; padding-right: 18px; }
+  .comparison-empty, .comparison-note { margin-left: 18px; margin-right: 18px; }
   .job-line { flex-wrap: wrap; }
   .job-line strong { flex-basis: 100%; order: 3; }
   .job-meta { display: grid; gap: 8px; }
