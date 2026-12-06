@@ -379,6 +379,10 @@ button:disabled { cursor: not-allowed; }
 .audit-hero-meta span { color: var(--muted-strong); font-size: 10px; margin-top: 8px; }
 .audit-hero-meta small { color: var(--muted); max-width: 115px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; margin-top: 8px; font-size: 9px; }
 .audit-panel { overflow: hidden; padding-bottom: 22px; }
+.audit-head-actions { display: flex; flex-wrap: wrap; align-items: center; justify-content: flex-end; gap: 8px; }
+.audit-integrity { border-radius: 999px; padding: 6px 9px; font-size: 8px; letter-spacing: .06em; }
+.audit-integrity.is-pass { color: var(--accent-strong); border: 1px solid #a8d5c5; background: var(--accent-soft); }
+.audit-integrity.is-blocked { color: var(--danger); border: 1px solid #e7b9ba; background: var(--danger-soft); }
 .audit-list { padding: 0 24px; }
 .audit-row { display: grid; grid-template-columns: 34px minmax(0, 1fr); gap: 14px; align-items: start; padding: 18px 0; border-top: 1px solid var(--line); }
 .audit-mark { width: 28px; height: 28px; display: grid; place-content: center; color: var(--accent-strong); background: var(--accent-soft); border: 1px solid #b9ded1; border-radius: 50%; font-weight: 800; }
@@ -513,6 +517,7 @@ button:active { transform: translateY(1px); }
   .audit-hero-meta { width: 118px; height: 118px; margin: 25px 0 0; justify-self: start; }
   .audit-hero-meta strong { font-size: 30px; }
   .audit-list { padding: 0 18px; }
+  .audit-head-actions { justify-content: flex-start; margin-top: 12px; }
   .audit-empty { padding-left: 18px; padding-right: 18px; }
   .audit-note { margin-left: 18px; margin-right: 18px; }
   .ops-metric-row { grid-template-columns: repeat(2, minmax(0, 1fr)); padding-left: 18px; padding-right: 18px; }
