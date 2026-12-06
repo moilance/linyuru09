@@ -454,6 +454,18 @@ button:disabled { cursor: not-allowed; }
 .review-form label { color: var(--muted-strong); font-size: 10px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
 .review-form textarea { width: 100%; min-height: 74px; resize: vertical; border: 1px solid #cfe4db; border-radius: var(--radius-sm); padding: 11px 12px; color: var(--ink-strong); background: #fff; font: inherit; font-size: 12px; line-height: 1.6; }
 .review-buttons, .export-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.readiness-banner { display: flex; align-items: center; justify-content: space-between; gap: 16px; margin: 0 24px 14px; padding: 14px 16px; border: 1px solid #cfe4db; border-radius: var(--radius-md); background: var(--paper-soft); }
+.readiness-banner > div { display: grid; gap: 5px; min-width: 0; }
+.readiness-banner strong { color: var(--ink-strong); font-size: 13px; }
+.readiness-banner small { color: var(--muted); font-size: 9px; overflow-wrap: anywhere; }
+.readiness-banner > span { border-radius: 999px; padding: 6px 9px; font-size: 8px; letter-spacing: .08em; }
+.readiness-banner.is-ready > span { color: var(--accent-strong); background: var(--accent-soft); border: 1px solid #a8d5c5; }
+.readiness-banner.is-blocked > span { color: var(--warning); background: var(--warning-soft); border: 1px solid #e5c991; }
+.readiness-reasons { display: grid; gap: 8px; margin: 0 24px 18px; }
+.readiness-reasons div { display: grid; gap: 4px; border-left: 3px solid #e5c991; padding: 9px 11px; background: #fffaf0; }
+.readiness-reasons strong { color: var(--ink-strong); font-size: 11px; }
+.readiness-reasons small, .readiness-clear { color: var(--muted-strong); font-size: 10px; line-height: 1.6; }
+.readiness-clear { margin: 0 24px 18px; padding: 10px 12px; border: 1px solid #b9ded1; border-radius: var(--radius-sm); background: var(--accent-soft); }
 .qc-review-actions { display: grid; gap: 8px; margin: 18px 24px 0; padding-top: 16px; border-top: 1px solid var(--line); }
 .qc-review-actions h4 { margin: 3px 0 0; color: var(--ink-strong); font-size: 15px; }
 .qc-review-actions > label { color: var(--muted-strong); font-size: 10px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
@@ -556,6 +568,8 @@ button:active { transform: translateY(1px); }
   .provenance-panel > .lock-note, .quality-detail-panel > .lock-note { margin-left: 18px; margin-right: 18px; }
   .qc-review-actions { margin-left: 18px; margin-right: 18px; }
   .qc-history { margin-left: 18px; margin-right: 18px; }
+  .readiness-banner { margin-left: 18px; margin-right: 18px; align-items: flex-start; }
+  .readiness-reasons, .readiness-clear { margin-left: 18px; margin-right: 18px; }
   .series-chart-wrap { height: 360px; }
   .prep-grid { grid-template-columns: 1fr; padding-left: 18px; padding-right: 18px; }
   .research-preparation-panel > .lock-note { margin-left: 18px; margin-right: 18px; }
