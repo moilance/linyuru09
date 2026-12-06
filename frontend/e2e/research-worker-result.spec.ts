@@ -91,6 +91,8 @@ test('independent local worker persists verified result for the React workspace'
   await expect(page.locator('.lifecycle-panel')).toContainText('研究工作生命週期')
   await expect(page.locator('.lifecycle-panel')).toContainText('ANALYSIS_JOB_RUNNING')
   await expect(page.locator('.lifecycle-panel')).toContainText('ANALYSIS_JOB_SUCCEEDED')
+  await expect(page.locator('.comparison-panel')).toContainText('研究工作比較')
+  await expect(page.locator('.comparison-panel')).toContainText('metric rows 來自已驗證研究工作')
   await expect(page.locator('.research-workspace')).toContainText('SYNTHETIC_ONLY')
   await expect(page.locator('.release-seal')).toContainText('LOCKED')
 
