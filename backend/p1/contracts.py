@@ -53,6 +53,11 @@ class FreezeRequest(BaseModel):
     approval_note: str = Field(min_length=10, max_length=2000)
 
 
+class SnapshotSelectionRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    import_ids: list[str] = Field(min_length=1, max_length=100)
+
+
 class AnalysisJobRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     snapshot_id: str

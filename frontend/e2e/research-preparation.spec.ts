@@ -43,6 +43,8 @@ test('PI prepares a QC snapshot and queues a locked research job', async ({ page
   await batch.locator('input[type="checkbox"]').check()
   await page.locator('#snapshot-name').fill(`P12 ${suffix} snapshot`)
   await page.locator('#snapshot-note').fill('Independent PI review of the QC-passed synthetic intake.')
+  await page.getByRole('button', { name: '檢查選取資料集', exact: true }).click()
+  await expect(page.locator('.selection-preview')).toContainText('可建立 snapshot')
   await page.getByRole('button', { name: '建立 FROZEN snapshot', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('研究 snapshot 已凍結')
   await expect(page.locator('#job-snapshot')).toContainText(`P12 ${suffix} snapshot`)

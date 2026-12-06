@@ -71,6 +71,8 @@ test('independent local worker persists verified result for the React workspace'
   await batch.locator('input[type="checkbox"]').check()
   await page.locator('#snapshot-name').fill(`P13 ${suffix} snapshot`)
   await page.locator('#snapshot-note').fill('Independent local worker result acceptance for synthetic research output.')
+  await page.getByRole('button', { name: '檢查選取資料集', exact: true }).click()
+  await expect(page.locator('.selection-preview')).toContainText('可建立 snapshot')
   await page.getByRole('button', { name: '建立 FROZEN snapshot', exact: true }).click()
   await expect(page.getByRole('status')).toContainText('研究 snapshot 已凍結')
   await page.selectOption('#job-type', 'biostatistics')
