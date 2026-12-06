@@ -40,6 +40,12 @@ class SubmitImportRequest(BaseModel):
     acknowledge_preview: bool = False
 
 
+class QCReviewRequest(BaseModel):
+    model_config = ConfigDict(extra="forbid")
+    decision: Literal["PASS", "REJECT"]
+    reason: str = Field(min_length=10, max_length=2000)
+
+
 class FreezeRequest(BaseModel):
     model_config = ConfigDict(extra="forbid")
     import_ids: list[str] = Field(min_length=1, max_length=100)
