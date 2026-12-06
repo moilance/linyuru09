@@ -111,7 +111,9 @@ def test_enqueue_and_dispatch_are_idempotent(monkeypatch: pytest.MonkeyPatch) ->
     assert outbox is not None and outbox.status == "DISPATCHED" and outbox.attempts == 1
 
 
-def test_worker_transient_failure_returns_to_queue_and_celery_requests_retry(monkeypatch: pytest.MonkeyPatch) -> None:
+def test_worker_transient_failure_returns_to_queue_and_celery_requests_retry(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
     init_schema()
     job_id = queue_valid_job()
 
@@ -120,7 +122,7 @@ def test_worker_transient_failure_returns_to_queue_and_celery_requests_retry(mon
 
     monkeypatch.setattr(worker_module, "run_allowlisted", transient_failure)
     with pytest.raises(WorkerRetryableError):
-        run_job_once(SessionLocal(), job_id=job_id, output_root=Path("/private/tmp/p34-retry"), worker_id="p34-retry-worker")
+        run_job_once(SessionLocal(), job_id=job_id, output_root=tmp_path / "p34-retry", worker_id="p34-retry-worker")
     with SessionLocal() as session:
         job = session.get(AnalysisJob, job_id)
         attempt = session.scalar(select(JobAttempt).where(JobAttempt.job_id == job_id))

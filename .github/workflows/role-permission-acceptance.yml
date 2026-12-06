@@ -89,9 +89,9 @@ jobs:
       - name: Print local service logs on failure
         if: failure()
         run: |
-          docker compose -f docker-compose.local-oidc.yml logs --tail=200 keycloak || true
+          KC_BOOTSTRAP_ADMIN_PASSWORD="${KC_BOOTSTRAP_ADMIN_PASSWORD:-ci-cleanup}" docker compose -f docker-compose.local-oidc.yml logs --tail=200 keycloak || true
           cat /tmp/aqua-api.log || true
 
       - name: Stop local services
         if: always()
-        run: docker compose -f docker-compose.local-oidc.yml down -v
+        run: KC_BOOTSTRAP_ADMIN_PASSWORD="${KC_BOOTSTRAP_ADMIN_PASSWORD:-ci-cleanup}" docker compose -f docker-compose.local-oidc.yml down -v
