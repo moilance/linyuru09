@@ -202,6 +202,39 @@ def dashboard(principal: Principal = Depends(get_principal), session: Session = 
     }
 
 
+@app.get("/api/v1/research-readiness")
+def research_readiness(principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> dict[str, Any]:
+    """Evaluate whether the current project has a defensible QC-ready dataset."""
+    require(principal, "read")
+    query = select(ImportBatch).where(ImportBatch.project_id == principal.project_id).order_by(ImportBatch.created_at.asc())
+    if principal.farm_id:
+        query = query.where(ImportBatch.farm_id == principal.farm_id)
+    batches = list(session.scalars(query))
+    counts = {status: sum(1 for batch in batches if batch.status == status) for status in ("PREFLIGHTED", "QC_REVIEW", "QC_PASS", "QC_REJECT")}
+    eligible_ids = [batch.id for batch in batches if batch.status == "QC_PASS"]
+    blocked_reasons: list[dict[str, Any]] = []
+    if not batches:
+        blocked_reasons.append({"code": "NO_IMPORTS", "label": "尚無資料收件批次", "detail": "先完成 CSV/XLSX 或 IoT 資料收件。"})
+    if counts["PREFLIGHTED"]:
+        blocked_reasons.append({"code": "PREFLIGHTED_PENDING", "label": "仍有待確認提交的批次", "detail": f"{counts['PREFLIGHTED']} 批資料尚未完成使用者提交。"})
+    if counts["QC_REVIEW"]:
+        blocked_reasons.append({"code": "QC_REVIEW_PENDING", "label": "仍有待人工 QC 的批次", "detail": f"{counts['QC_REVIEW']} 批資料需要 QC review 決策。"})
+    if not eligible_ids:
+        blocked_reasons.append({"code": "NO_QC_PASS", "label": "沒有 QC_PASS 批次", "detail": "沒有任何批次可供建立 FROZEN snapshot。"})
+    ready = bool(eligible_ids) and not counts["PREFLIGHTED"] and not counts["QC_REVIEW"]
+    return {
+        "ready_for_snapshot": ready,
+        "scope": principal.project_id,
+        "counts": counts,
+        "eligible_import_ids": eligible_ids,
+        "blocked_reasons": blocked_reasons,
+        "source": "database import status and QC review state",
+        "release_state": "LOCKED",
+        "scientific_release": False,
+        "prediction_release": False,
+    }
+
+
 @app.post("/api/v1/imports/preflight")
 async def preflight_import(
     file: UploadFile = File(...),
