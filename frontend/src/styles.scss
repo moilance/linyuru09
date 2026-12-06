@@ -454,6 +454,10 @@ button:disabled { cursor: not-allowed; }
 .review-form label { color: var(--muted-strong); font-size: 10px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
 .review-form textarea { width: 100%; min-height: 74px; resize: vertical; border: 1px solid #cfe4db; border-radius: var(--radius-sm); padding: 11px 12px; color: var(--ink-strong); background: #fff; font: inherit; font-size: 12px; line-height: 1.6; }
 .review-buttons, .export-actions { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 4px; }
+.qc-review-actions { display: grid; gap: 8px; margin: 18px 24px 0; padding-top: 16px; border-top: 1px solid var(--line); }
+.qc-review-actions h4 { margin: 3px 0 0; color: var(--ink-strong); font-size: 15px; }
+.qc-review-actions > label { color: var(--muted-strong); font-size: 10px; font-weight: 750; letter-spacing: .08em; text-transform: uppercase; }
+.qc-review-actions textarea { width: 100%; min-height: 74px; resize: vertical; border: 1px solid #cfe4db; border-radius: var(--radius-sm); padding: 11px 12px; color: var(--ink-strong); background: #fff; font: inherit; font-size: 12px; line-height: 1.6; }
 .export-actions { padding-top: 15px; border-top: 1px solid var(--line); margin-top: 17px; }
 .export-actions .button-secondary, .export-actions .button-outline { min-width: 148px; }
 .revision-history-panel { grid-column: 1 / -1; padding: 24px 26px; }
@@ -542,6 +546,7 @@ button:active { transform: translateY(1px); }
   .batch-table { padding-left: 18px; padding-right: 18px; }
   .provenance-grid, .quality-detail-grid { grid-template-columns: 1fr; padding-left: 18px; padding-right: 18px; }
   .provenance-panel > .lock-note, .quality-detail-panel > .lock-note { margin-left: 18px; margin-right: 18px; }
+  .qc-review-actions { margin-left: 18px; margin-right: 18px; }
   .series-chart-wrap { height: 360px; }
   .prep-grid { grid-template-columns: 1fr; padding-left: 18px; padding-right: 18px; }
   .research-preparation-panel > .lock-note { margin-left: 18px; margin-right: 18px; }
