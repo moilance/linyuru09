@@ -27,17 +27,18 @@ def enqueue_job(session: Session, job: AnalysisJob) -> JobOutbox:
     return outbox
 
 
-def dispatch_pending_once(session: Session, *, limit: int = 20) -> dict[str, Any]:
-    rows = list(session.scalars(
-        select(JobOutbox).where(JobOutbox.status == "PENDING").order_by(JobOutbox.created_at).limit(limit)
-    ))
-    summary = {"inspected": len(rows), "dispatched": 0, "pending": 0, "failed_attempts": 0, "celery_available": celery_available()}
+def dispatch_pending_once(session: Session, *, limit: int = 20, job_id: str | None = None, queue: str = "aqua-research") -> dict[str, Any]:
+    query = select(JobOutbox).where(JobOutbox.status == "PENDING").order_by(JobOutbox.created_at).limit(limit)
+    if job_id:
+        query = select(JobOutbox).where(JobOutbox.status == "PENDING", JobOutbox.job_id == job_id).limit(limit)
+    rows = list(session.scalars(query))
+    summary = {"inspected": len(rows), "dispatched": 0, "pending": 0, "failed_attempts": 0, "celery_available": celery_available(), "queue": queue}
     for outbox in rows:
         outbox.attempts += 1
         try:
             if not celery_available():
                 raise RuntimeError("Celery 套件或 broker 尚未可用。")
-            dispatch_task(outbox.job_id, task_id=outbox.id)
+            dispatch_task(outbox.job_id, task_id=outbox.id, queue=queue)
             outbox.status = "DISPATCHED"
             outbox.dispatched_at = now_iso()
             outbox.last_error = None
