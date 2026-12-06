@@ -279,7 +279,7 @@ function SpeciesResearchFlow({ catalog, selectedId, flow, imports, snapshots, jo
       <article className={stepClass(resultReady, Boolean(selectedJob && !resultReady))}><span>05</span><div><strong>研究結果</strong><small>{resultReady ? 'Plotly、模型卡與驗證狀態已載入' : '等待獨立 worker 完成'}</small></div></article>
     </div>
     <div className="species-flow-actions">
-      {!importId && <button className="button-primary" disabled={!canImport || loading} onClick={() => void onStartIntake(selected.id)}>送入資料收件</button>}
+      {!importId && <button className="button-primary" disabled={!canImport || loading} onClick={() => void onStartIntake(selected.id)}>開始收件流程</button>}
       {importId && !intakeReady && <button className="button-primary" disabled={!canImport || loading} onClick={() => void onSubmitIntake()}>確認提交 {selected.common_name} CSV</button>}
       {intakeReady && !selectedSnapshot && <button className="button-outline" disabled={loading} onClick={() => void validate()}>驗證 {selected.common_name} manifest</button>}
       {intakeReady && !selectedSnapshot && <button className="button-secondary" disabled={!canFreeze || loading || !manifestReady || uploaderMustHandoff} onClick={() => void freeze()}>建立 {selected.common_name} snapshot</button>}
