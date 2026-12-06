@@ -16,7 +16,7 @@ from sqlalchemy.orm import Session
 from .auth import Principal, check_project, get_principal, require, require_role
 from .config import settings
 from .contracts import AnalysisJobRequest, FreezeRequest, IoTEvent, RevisionRequest, ReviewDecisionRequest, SubmitImportRequest
-from .db import AnalysisJob, Artifact, AuditEvent, Cycle, Device, Farm, ImportBatch, JobOutbox, Notification, Observation, Pond, Project, ReviewDecision, SchedulerLease, Snapshot, as_dict, create_notification, get_session, init_schema, json_hash, new_id, now_iso, record_audit_event, set_session_context
+from .db import AnalysisJob, Artifact, AuditEvent, Cycle, Device, Farm, ImportBatch, JobOutbox, Notification, Observation, Pond, Project, ReviewDecision, SchedulerLease, Snapshot, as_dict, compute_audit_event_hash, create_notification, get_session, init_schema, json_hash, new_id, now_iso, record_audit_event, set_session_context
 from .exports import build_csv, build_pdf
 from .importer import build_import_status, inspect_artifact, normalize_iot_event, persist_records, preflight_frame, standardize_frame
 from ..p3_dispatch import dispatch_pending_once, enqueue_job
@@ -644,6 +644,40 @@ def list_audit_events(
         "scope": principal.project_id,
         "source": "append-only project audit trail",
         "filters": {"action": action, "resource_type": resource_type, "limit": limit},
+    }
+
+
+@app.get("/api/v1/audit-events/integrity")
+def audit_events_integrity(
+    principal: Principal = Depends(get_principal),
+    session: Session = Depends(db_session),
+) -> dict[str, Any]:
+    """Recompute event hashes and fail closed if an audit row was altered."""
+    require(principal, "admin")
+    events = list(
+        session.scalars(
+            select(AuditEvent)
+            .where(AuditEvent.project_id == principal.project_id)
+            .order_by(AuditEvent.created_at.asc(), AuditEvent.id.asc())
+        )
+    )
+    invalid_event_ids = [
+        event.id for event in events
+        if compute_audit_event_hash(
+            event_id=event.id, project_id=event.project_id, actor_id=event.actor_id,
+            actor_role=event.actor_role, action=event.action, resource_type=event.resource_type,
+            resource_id=event.resource_id, reason=event.reason,
+            metadata=event.metadata_json, created_at=event.created_at,
+        ) != event.event_hash
+    ]
+    return {
+        "status": "PASS" if not invalid_event_ids else "BLOCKED",
+        "checked_events": len(events),
+        "invalid_event_ids": invalid_event_ids,
+        "scope": principal.project_id,
+        "release_state": "LOCKED",
+        "scientific_release": False,
+        "prediction_release": False,
     }
 
 
