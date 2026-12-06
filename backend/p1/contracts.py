@@ -19,7 +19,7 @@ class IoTEvent(BaseModel):
     schema_version: str = Field(min_length=1, max_length=32)
     device_id: str = Field(min_length=1, max_length=120)
     event_id: str = Field(min_length=1, max_length=160)
-    sequence_no: int = Field(ge=0)
+    sequence_no: int = Field(ge=0, le=2_147_483_647)
     observed_at: str
     measurements: list[Measurement] = Field(min_length=1, max_length=100)
     firmware_version: str = Field(min_length=1, max_length=80)
