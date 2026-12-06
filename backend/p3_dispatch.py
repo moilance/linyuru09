@@ -8,7 +8,7 @@ from typing import Any
 from sqlalchemy import select
 from sqlalchemy.orm import Session
 
-from .p1.db import AnalysisJob, JobOutbox, new_id, now_iso
+from .p1.db import AnalysisJob, JobOutbox, new_id, now_iso, record_audit_event
 from .p3_celery import celery_available, dispatch_task
 
 
@@ -42,11 +42,25 @@ def dispatch_pending_once(session: Session, *, limit: int = 20, job_id: str | No
             outbox.status = "DISPATCHED"
             outbox.dispatched_at = now_iso()
             outbox.last_error = None
+            job = session.get(AnalysisJob, outbox.job_id)
+            if job is not None:
+                record_audit_event(
+                    session, project_id=job.project_id, actor_id="scheduler", actor_role="scheduler",
+                    action="ANALYSIS_JOB_DISPATCHED", resource_type="analysis_job", resource_id=job.id,
+                    metadata={"outbox_id": outbox.id, "queue": queue, "attempt": outbox.attempts},
+                )
             summary["dispatched"] += 1
         except Exception as exc:
             outbox.status = "PENDING"
             outbox.last_error = str(exc)[:2000]
             outbox.next_attempt_at = _after(min(300, 2 ** min(outbox.attempts, 8)))
+            job = session.get(AnalysisJob, outbox.job_id)
+            if job is not None:
+                record_audit_event(
+                    session, project_id=job.project_id, actor_id="scheduler", actor_role="scheduler",
+                    action="ANALYSIS_JOB_DISPATCH_FAILED", resource_type="analysis_job", resource_id=job.id,
+                    reason=str(exc)[:2000], metadata={"outbox_id": outbox.id, "queue": queue, "attempt": outbox.attempts},
+                )
             summary["pending"] += 1
             summary["failed_attempts"] += 1
         session.commit()
