@@ -550,6 +550,68 @@ button:disabled { cursor: not-allowed; }
 .revision-form textarea { width: 100%; min-height: 74px; resize: vertical; border: 1px solid #cfe4db; border-radius: var(--radius-sm); padding: 11px 12px; color: var(--ink-strong); background: #fff; font: inherit; font-size: 12px; line-height: 1.6; }
 .revision-form .button-primary { justify-self: start; }
 
+/* P37 research product surface: results are organized as a readable dossier,
+   while the synthetic catalogue makes the four-domain demo visible and testable. */
+.research-section-nav { position: sticky; top: 0; z-index: 5; display: flex; flex-wrap: wrap; gap: 6px; align-items: center; padding: 8px; border: 1px solid var(--line); border-radius: var(--radius-md); background: rgba(250, 253, 251, .94); box-shadow: 0 8px 24px rgba(66, 107, 94, .06); backdrop-filter: blur(12px); }
+.research-section-nav a { color: var(--muted-strong); border: 1px solid transparent; border-radius: 999px; padding: 8px 12px; font-size: 10px; font-weight: 700; text-decoration: none; transition: color .2s ease, background .2s ease, border-color .2s ease, transform .2s ease; }
+.research-section-nav a:hover { color: var(--accent-strong); border-color: #b8d9cd; background: var(--accent-soft); transform: translateY(-1px); }
+.demo-species-explorer { overflow: hidden; border: 1px solid #cfe4db; border-radius: var(--radius-lg); background: #f5fbf8; box-shadow: var(--shadow-lg); }
+.demo-catalog-head { display: flex; justify-content: space-between; gap: 24px; align-items: flex-start; padding: 28px 32px 24px; border-bottom: 1px solid #d9ece5; }
+.demo-catalog-head h3 { color: var(--ink-strong); font-size: clamp(24px, 2.2vw, 32px); font-weight: 620; letter-spacing: -.04em; margin: 11px 0 8px; }
+.demo-catalog-head p { max-width: 660px; color: var(--muted-strong); font-size: 12px; line-height: 1.75; margin: 0; }
+.demo-lock-badge { flex: 0 0 auto; min-width: 148px; color: var(--accent-strong); border: 1px solid #b9ded1; border-radius: var(--radius-md); background: #e7f5ef; padding: 12px 14px; font-size: 10px; font-weight: 800; line-height: 1.55; }
+.demo-lock-badge .status-dot { display: inline-block; width: 7px; height: 7px; margin-right: 6px; background: var(--accent); box-shadow: none; }
+.demo-lock-badge small { display: block; color: var(--muted-strong); font-size: 9px; font-weight: 500; margin-top: 4px; }
+.demo-catalog-layout { display: grid; grid-template-columns: 250px minmax(0, 1fr); gap: 0; min-height: 430px; }
+.demo-species-list { display: grid; align-content: start; gap: 8px; padding: 20px; border-right: 1px solid #d9ece5; background: #eef8f3; }
+.demo-species-choice { width: 100%; display: grid; grid-template-columns: 38px minmax(0, 1fr) 18px; gap: 10px; align-items: center; text-align: left; border: 1px solid transparent; border-radius: var(--radius-md); background: transparent; padding: 11px; color: inherit; cursor: pointer; transition: border-color .2s ease, background .2s ease, transform .2s ease; }
+.demo-species-choice:hover { transform: translateX(2px); border-color: #c2e1d5; background: rgba(255,255,255,.7); }
+.demo-species-choice.is-selected { border-color: #a8d5c5; background: #fff; box-shadow: var(--shadow-sm); }
+.demo-species-icon { width: 36px; height: 36px; display: grid; place-content: center; border-radius: 12px; color: #fff; font-size: 16px; font-weight: 800; }
+.demo-species-icon.mint { background: #378d76; }.demo-species-icon.sand { background: #b98542; }.demo-species-icon.coral { background: #bd7064; }.demo-species-icon.teal { background: #397e87; }
+.demo-species-choice-copy { min-width: 0; display: grid; gap: 3px; }
+.demo-species-choice-copy strong { color: var(--ink-strong); font-size: 13px; }
+.demo-species-choice-copy small { color: var(--muted); font-size: 9px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.demo-species-choice-copy em { color: var(--muted-strong); font-size: 9px; font-style: normal; }
+.demo-species-arrow { color: var(--accent); font-size: 15px; opacity: .75; }
+.demo-species-detail { min-width: 0; display: grid; align-content: start; gap: 18px; padding: 26px 30px 22px; background: #fff; }
+.demo-detail-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.demo-group-label { display: block; color: var(--accent-strong); font-size: 9px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
+.demo-detail-top h4 { color: var(--ink-strong); font-size: 28px; font-weight: 650; letter-spacing: -.04em; margin: 8px 0 4px; }
+.demo-detail-top p { color: var(--muted-strong); font-size: 11px; line-height: 1.6; margin: 0; }
+.demo-scientific-name { display: block; margin: 5px 0 6px; color: var(--muted); font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 10px; letter-spacing: .04em; }
+.demo-stat-row { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 9px; }
+.demo-stat-row > div { min-width: 0; border-top: 1px solid var(--line); padding-top: 10px; }
+.demo-stat-row span, .demo-stat-row small { display: block; color: var(--muted); font-size: 9px; }
+.demo-stat-row strong { display: inline-block; color: var(--ink-strong); font-size: 23px; font-weight: 650; margin: 7px 3px 3px 0; letter-spacing: -.03em; }
+.demo-chart-wrap { height: 300px; min-width: 0; border-top: 1px solid var(--line); padding-top: 10px; }
+.demo-detail-foot { display: flex; justify-content: space-between; gap: 14px; flex-wrap: wrap; color: var(--muted); font-size: 9px; }
+.demo-detail-foot code { color: var(--accent-strong); overflow-wrap: anywhere; }
+.demo-catalog-empty { min-height: 220px; display: grid; place-items: center; color: var(--muted); font-size: 12px; }
+.demo-catalog-note { margin: 0 30px 22px; }
+.model-card-limits { display: grid; gap: 4px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #d9ece5; }
+.model-card-limits span { color: var(--muted); font-size: 8px; letter-spacing: .06em; }
+.model-card-limits strong { color: var(--accent-strong); font-size: 10px; }
+.model-card-limits small { color: var(--muted-strong); font-size: 9px; line-height: 1.5; margin: 0; white-space: normal; overflow: visible; }
+
+@media (max-width: 760px) {
+  .research-section-nav { position: static; overflow-x: auto; flex-wrap: nowrap; }
+  .research-section-nav a { flex: 0 0 auto; }
+  .demo-catalog-head { display: block; padding: 23px 18px 19px; }
+  .demo-lock-badge { display: inline-block; margin-top: 17px; }
+  .demo-catalog-layout { grid-template-columns: 1fr; }
+  .demo-species-list { grid-template-columns: repeat(2, minmax(0, 1fr)); border-right: 0; border-bottom: 1px solid #d9ece5; padding: 14px; }
+  .demo-species-choice { grid-template-columns: 32px minmax(0, 1fr); padding: 9px; }
+  .demo-species-icon { width: 30px; height: 30px; font-size: 13px; }
+  .demo-species-arrow { display: none; }
+  .demo-species-detail { padding: 22px 18px 18px; }
+  .demo-detail-top { display: block; }
+  .demo-detail-top .button-outline { margin-top: 14px; width: 100%; }
+  .demo-stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 9px; }
+  .demo-chart-wrap { height: 285px; }
+  .demo-catalog-note { margin-left: 18px; margin-right: 18px; }
+}
+
 .role-card { margin-top: 28px; padding: 15px 13px; border: 1px solid #cfe4db; border-radius: var(--radius-md); background: rgba(255, 255, 255, .65); }
 .role-card > strong { display: block; color: var(--ink-strong); font-size: 13px; font-weight: 750; margin-top: 7px; }
 .capability-list { display: flex; flex-wrap: wrap; gap: 4px; margin-top: 12px; }
@@ -826,4 +888,13 @@ button:active { transform: translateY(1px); }
 
 @media (prefers-reduced-motion: reduce) {
   *, *::before, *::after { animation-duration: .01ms !important; animation-iteration-count: 1 !important; scroll-behavior: auto !important; transition-duration: .01ms !important; }
+}
+
+/* P37 mobile correction: keep the research hero from forcing its desktop
+   two-column min-content width after the broader P36 surface rules load. */
+@media (max-width: 760px) {
+  .research-workspace { min-width: 0; grid-template-columns: minmax(0, 1fr); }
+  .research-hero { display: block; grid-template-columns: none; width: auto; min-width: 0; max-width: 100%; box-sizing: border-box; }
+  .research-hero > div:first-child { min-width: 0; max-width: 100%; }
+  .demo-species-explorer { min-width: 0; max-width: 100%; box-sizing: border-box; }
 }
