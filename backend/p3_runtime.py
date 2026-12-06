@@ -10,8 +10,10 @@ from sqlalchemy.exc import IntegrityError
 from sqlalchemy.orm import Session
 
 from .p1.config import settings
-from .p1.db import AnalysisJob, JobAttempt, JobOutbox, SchedulerLease, new_id, now_iso, record_audit_event
+from .p1.db import AnalysisJob, JobAttempt, JobOutbox, SchedulerLease, create_notification, new_id, now_iso, record_audit_event
 from .p3_dispatch import dispatch_pending_once
+from .p35_reconciliation import ensure_dead_letter
+from .p4_observability import observe_worker_event, refresh_job_health_metrics
 
 
 def _parse(value: str | None) -> datetime | None:
@@ -83,6 +85,7 @@ def watchdog_once(session: Session, *, timeout_seconds: int | None = None) -> di
         heartbeat = _parse(job.heartbeat_at)
         if heartbeat is None or heartbeat < cutoff:
             stale.append(job)
+    dead_lettered = 0
     for job in stale:
         message = f"WATCHDOG_STALE: heartbeat 超過 {timeout} 秒；已 fail-closed，需人工檢視後重新建立 job。"
         job.status = "FAILED"
@@ -93,10 +96,32 @@ def watchdog_once(session: Session, *, timeout_seconds: int | None = None) -> di
             outbox.status = "FAILED_STALE"
             outbox.last_error = message
         finish_attempt(session, job.id, "FAILED", message)
+        ensure_dead_letter(
+            session, job, source="WATCHDOG_STALE", reason=message,
+            attempts=1, payload={"timeout_seconds": timeout, "heartbeat_at": job.heartbeat_at},
+        )
+        create_notification(
+            session, project_id=job.project_id, job_id=job.id, kind="JOB_FAILED",
+            title="研究工作 heartbeat 已逾時",
+            message="背景工作已被 watchdog fail-closed；目前不可發布。",
+            payload={"job_status": "FAILED", "research_state": "VERIFICATION_FAILED", "release_state": "LOCKED"},
+        )
         record_audit_event(
             session, project_id=job.project_id, actor_id="watchdog", actor_role="watchdog",
             action="ANALYSIS_JOB_WATCHDOG_FAILED", resource_type="analysis_job", resource_id=job.id,
             reason=message, metadata={"timeout_seconds": timeout},
         )
+        record_audit_event(
+            session, project_id=job.project_id, actor_id="watchdog", actor_role="watchdog",
+            action="ANALYSIS_JOB_DEAD_LETTERED", resource_type="analysis_job", resource_id=job.id,
+            reason=message, metadata={"source": "WATCHDOG_STALE", "timeout_seconds": timeout},
+        )
+        observe_worker_event("watchdog_dead_lettered")
+        dead_lettered += 1
     session.commit()
-    return {"status": "OK", "scanned": len(list(session.scalars(select(AnalysisJob).where(AnalysisJob.status.in_(["RUNNING", "SUCCEEDED", "FAILED"]))))), "stale_failed": len(stale), "timeout_seconds": timeout}
+    refresh_job_health_metrics(session)
+    scanned_jobs = session.scalars(
+        select(AnalysisJob).where(AnalysisJob.status.in_(["RUNNING", "SUCCEEDED", "FAILED"]))
+    )
+    scanned_count = len(list(scanned_jobs))
+    return {"status": "OK", "scanned": scanned_count, "stale_failed": len(stale), "dead_lettered": dead_lettered, "timeout_seconds": timeout}

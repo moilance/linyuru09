@@ -6,6 +6,8 @@
 
 P3 新增 `job_outbox`、Celery allow-listed task、scheduler lease 與 watchdog。RabbitMQ 未啟動時仍回報 `CELERY_NOT_CONNECTED`，但 job 與 outbox 保留於資料庫供 scheduler 重試。
 
+P35 新增 project-scoped `job_dead_letters` quarantine。outbox 投遞達到 bounded attempt、Celery retry exhaustion 或 watchdog heartbeat stale 時，工作會 fail-closed、保留錯誤與通知，且不再無限重試。`reconcile_failed_jobs()` 只修復 durable 狀態與確認一致性，不重新執行研究引擎；`GET /api/v1/operations/dead-letters` 唯讀，reconciliation mutation 只允許 `system_admin`。Prometheus 另外暴露 worker events、open dead-letter 與 outbox backlog aggregate metrics。
+
 ## Celery／RabbitMQ 可靠運作方案
 
 P2 接通時，API 仍只做以下交易：

@@ -224,6 +224,23 @@ class JobAttempt(Base):
     error_message: Mapped[Optional[str]] = mapped_column(Text, nullable=True)
 
 
+class JobDeadLetter(Base):
+    """Durable quarantine record for work that cannot be safely retried."""
+
+    __tablename__ = "job_dead_letters"
+    id: Mapped[str] = mapped_column(String(40), primary_key=True)
+    project_id: Mapped[str] = mapped_column(String(80), nullable=False, index=True)
+    job_id: Mapped[str] = mapped_column(String(40), nullable=False, unique=True, index=True)
+    source: Mapped[str] = mapped_column(String(40), nullable=False)
+    status: Mapped[str] = mapped_column(String(24), default="OPEN", nullable=False, index=True)
+    reason: Mapped[str] = mapped_column(Text, nullable=False)
+    attempts: Mapped[int] = mapped_column(Integer, default=0, nullable=False)
+    payload_json: Mapped[dict[str, Any]] = mapped_column(JSON, default=dict, nullable=False)
+    created_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    updated_at: Mapped[str] = mapped_column(String(40), nullable=False)
+    resolved_at: Mapped[Optional[str]] = mapped_column(String(40), nullable=True)
+
+
 class Notification(Base):
     """Project-scoped notification center records."""
 
