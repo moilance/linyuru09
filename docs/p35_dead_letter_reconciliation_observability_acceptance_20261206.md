@@ -37,7 +37,7 @@
 | React production build | `npm run build` → Vite build success | PASS |
 | SQLite migration | `alembic upgrade head` → `0009_p35_dead_letters` | PASS |
 | Reconciliation CLI | `run_p35_reconciliation.py --project-id SYNTHETIC-PROJECT` → `status=OK`, all counters 0 on empty fixture | PASS |
-| Chromium／CI | 待 PR clean runner 執行 | PENDING |
+| Chromium／CI | PR #37 run #306 成功；合併後 `main` run #307 成功 | PASS |
 
 ## 發布與研究邊界
 
