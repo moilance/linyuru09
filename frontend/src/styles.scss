@@ -576,6 +576,7 @@ button:disabled { cursor: not-allowed; }
 .demo-species-arrow { color: var(--accent); font-size: 15px; opacity: .75; }
 .demo-species-detail { min-width: 0; display: grid; align-content: start; gap: 18px; padding: 26px 30px 22px; background: #fff; }
 .demo-detail-top { display: flex; justify-content: space-between; align-items: flex-start; gap: 16px; }
+.demo-detail-actions { display: flex; flex-wrap: wrap; justify-content: flex-end; gap: 8px; }
 .demo-group-label { display: block; color: var(--accent-strong); font-size: 9px; font-weight: 800; letter-spacing: .06em; text-transform: uppercase; }
 .demo-detail-top h4 { color: var(--ink-strong); font-size: 28px; font-weight: 650; letter-spacing: -.04em; margin: 8px 0 4px; }
 .demo-detail-top p { color: var(--muted-strong); font-size: 11px; line-height: 1.6; margin: 0; }
@@ -589,10 +590,39 @@ button:disabled { cursor: not-allowed; }
 .demo-detail-foot code { color: var(--accent-strong); overflow-wrap: anywhere; }
 .demo-catalog-empty { min-height: 220px; display: grid; place-items: center; color: var(--muted); font-size: 12px; }
 .demo-catalog-note { margin: 0 30px 22px; }
+.demo-catalog-permission { margin: 0 30px 14px; }
 .model-card-limits { display: grid; gap: 4px; margin-top: 12px; padding-top: 10px; border-top: 1px solid #d9ece5; }
 .model-card-limits span { color: var(--muted); font-size: 8px; letter-spacing: .06em; }
 .model-card-limits strong { color: var(--accent-strong); font-size: 10px; }
 .model-card-limits small { color: var(--muted-strong); font-size: 9px; line-height: 1.5; margin: 0; white-space: normal; overflow: visible; }
+
+/* P38 makes the species catalogue a real intake-to-research handoff. */
+.species-flow-panel { overflow: hidden; }
+.species-flow-panel .panel-head { margin-bottom: 0; }
+.source-badge.is-positive { color: var(--accent-strong); border-color: #b9ded1; background: var(--accent-soft); }
+.species-flow-context { display: grid; grid-template-columns: minmax(0, 1.35fr) repeat(2, minmax(150px, .7fr)); gap: 14px; padding: 18px 24px; border-bottom: 1px solid var(--line); background: #f7fcfa; }
+.species-flow-context div { min-width: 0; display: grid; gap: 5px; }
+.species-flow-context span, .species-flow-evidence > span:first-child { color: var(--muted); font-size: 9px; letter-spacing: .08em; text-transform: uppercase; }
+.species-flow-context strong { color: var(--ink-strong); font-size: 12px; overflow-wrap: anywhere; }
+.species-flow-steps { display: grid; grid-template-columns: repeat(5, minmax(0, 1fr)); gap: 0; padding: 22px 24px 18px; }
+.species-flow-step { min-width: 0; display: grid; grid-template-columns: 28px minmax(0, 1fr); gap: 9px; align-items: start; padding: 0 12px; border-left: 1px solid var(--line); opacity: .62; }
+.species-flow-step:first-child { border-left: 0; padding-left: 0; }
+.species-flow-step:last-child { padding-right: 0; }
+.species-flow-step > span { width: 26px; height: 26px; display: grid; place-content: center; color: var(--muted); border: 1px solid #d5e5df; border-radius: 50%; font-size: 9px; font-weight: 800; }
+.species-flow-step strong, .species-flow-step small { display: block; }
+.species-flow-step strong { color: var(--ink-strong); font-size: 11px; }
+.species-flow-step small { color: var(--muted); font-size: 9px; line-height: 1.5; margin-top: 4px; overflow-wrap: anywhere; }
+.species-flow-step.is-complete, .species-flow-step.is-current { opacity: 1; }
+.species-flow-step.is-complete > span { color: var(--accent-strong); background: var(--accent-soft); border-color: #b9ded1; }
+.species-flow-step.is-current > span { color: #9b6c27; background: var(--warning-soft); border-color: #ead6af; }
+.species-flow-actions { display: flex; flex-wrap: wrap; align-items: center; gap: 9px; padding: 0 24px 18px; }
+.species-flow-job-type { display: flex; align-items: center; gap: 8px; color: var(--muted-strong); font-size: 10px; }
+.species-flow-job-type select { min-width: 130px; }
+.species-flow-handoff { margin: 0 24px 16px; }
+.species-flow-evidence { display: flex; flex-wrap: wrap; align-items: center; gap: 9px 12px; margin: 0 24px 22px; padding: 13px 14px; border: 1px solid #d9ece5; border-radius: var(--radius-sm); background: #f8fcfa; }
+.species-flow-evidence code { color: var(--accent-strong); font-family: 'IBM Plex Mono', ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 9px; overflow-wrap: anywhere; }
+.species-flow-evidence small { color: var(--muted-strong); font-size: 9px; }
+.species-flow-evidence .lock-note { flex-basis: 100%; margin: 1px 0 0; }
 
 @media (max-width: 760px) {
   .research-section-nav { position: static; overflow-x: auto; flex-wrap: nowrap; }
@@ -606,10 +636,21 @@ button:disabled { cursor: not-allowed; }
   .demo-species-arrow { display: none; }
   .demo-species-detail { padding: 22px 18px 18px; }
   .demo-detail-top { display: block; }
-  .demo-detail-top .button-outline { margin-top: 14px; width: 100%; }
+  .demo-detail-actions { justify-content: stretch; margin-top: 14px; }
+  .demo-detail-actions button { flex: 1 1 160px; }
   .demo-stat-row { grid-template-columns: repeat(2, minmax(0, 1fr)); gap: 14px 9px; }
   .demo-chart-wrap { height: 285px; }
   .demo-catalog-note { margin-left: 18px; margin-right: 18px; }
+  .demo-catalog-permission { margin-left: 18px; margin-right: 18px; }
+  .species-flow-context { grid-template-columns: 1fr; padding: 16px 18px; }
+  .species-flow-steps { grid-template-columns: 1fr; gap: 12px; padding: 18px; }
+  .species-flow-step, .species-flow-step:first-child, .species-flow-step:last-child { border-left: 0; border-top: 1px solid var(--line); padding: 12px 0 0; }
+  .species-flow-step:first-child { border-top: 0; padding-top: 0; }
+  .species-flow-actions { padding: 0 18px 16px; }
+  .species-flow-actions > button, .species-flow-job-type { width: 100%; }
+  .species-flow-job-type { justify-content: space-between; }
+  .species-flow-job-type select { flex: 1; }
+  .species-flow-handoff, .species-flow-evidence { margin-left: 18px; margin-right: 18px; }
 }
 
 .role-card { margin-top: 28px; padding: 15px 13px; border: 1px solid #cfe4db; border-radius: var(--radius-md); background: rgba(255, 255, 255, .65); }
