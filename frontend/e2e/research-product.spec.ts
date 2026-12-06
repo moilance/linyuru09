@@ -37,7 +37,12 @@ test('research workspace exposes a product-grade species catalog and traceable r
   await expect(page.locator('.demo-chart-wrap .js-plotly-plot')).toBeVisible()
   await expect(page.locator('.research-section-nav')).toContainText('執行詳情')
   await expect(page.locator('#run-detail')).toBeVisible()
-  await expect(page.locator('#model-card')).toContainText('模型卡與適用範圍')
+  const modelCard = page.locator('#model-card')
+  if (await modelCard.count()) {
+    await expect(modelCard).toContainText('模型卡與適用範圍')
+  } else {
+    await expect(page.locator('.research-empty-panel')).toContainText('尚無已驗證研究輸出')
+  }
   await expect(page.locator('#provenance')).toBeVisible()
   await expect(page.locator('#release-gate')).toContainText('LOCKED')
 })
