@@ -639,7 +639,7 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
           <div className="panel-kicker">目前角色</div>
           <strong>{roleLabels[user.role] ?? user.role}</strong>
           <small className="role-code">{user.role}</small>
-            <div className="capability-list">{(['read', 'import', 'qc', 'jobs', 'freeze'] as Capability[]).map((capability) => <span className={can(capability) ? 'capability-chip allowed' : 'capability-chip'} key={capability}>{CAPABILITY_LABELS[capability]}</span>)}</div>
+            <div className="capability-list">{(['read', 'import', 'qc', 'jobs', 'freeze', 'admin'] as Capability[]).map((capability) => <span className={can(capability) ? 'capability-chip allowed' : 'capability-chip'} key={capability}>{CAPABILITY_LABELS[capability]}</span>)}</div>
         </div>
         <div className="rail-foot"><span className="pulse" /> 本機測試環境<br /><small>研究結果不可發布</small></div>
       </aside>
