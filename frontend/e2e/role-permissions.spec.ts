@@ -78,7 +78,7 @@ for (const fixture of fixtures) {
     if (fixture.role === 'system_admin') {
       await expect(auditNav).toBeEnabled()
       await auditNav.click()
-      await expect(page.getByRole('heading', { name: '稽核歷程' })).toBeVisible()
+      await expect(page.locator('.audit-workspace').getByRole('heading', { name: '稽核歷程', level: 2 })).toBeVisible()
       await expect(page.locator('.audit-workspace')).toContainText(/project 稽核事件|目前沒有稽核事件|操作紀錄/)
     } else {
       await expect(auditNav).toBeDisabled()
