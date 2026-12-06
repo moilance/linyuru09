@@ -74,6 +74,16 @@ for (const fixture of fixtures) {
     await expect(page.getByRole('heading', { name: '工作通知' })).toBeVisible()
     await expect(page.locator('.notification-workspace')).toContainText(/database notification center|目前沒有通知|可供檢查的研究草稿/)
 
+    const auditNav = page.getByRole('button', { name: '稽核歷程' })
+    if (fixture.role === 'system_admin') {
+      await expect(auditNav).toBeEnabled()
+      await auditNav.click()
+      await expect(page.getByRole('heading', { name: '稽核歷程' })).toBeVisible()
+      await expect(page.locator('.audit-workspace')).toContainText(/project 稽核事件|目前沒有稽核事件|操作紀錄/)
+    } else {
+      await expect(auditNav).toBeDisabled()
+    }
+
     await page.getByRole('button', { name: '登出' }).click()
     await expect(page.getByRole('button', { name: /使用本機 OIDC 登入/ })).toBeVisible()
   })
