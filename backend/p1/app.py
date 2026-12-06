@@ -185,11 +185,17 @@ def dashboard(principal: Principal = Depends(get_principal), session: Session = 
         observation_query = observation_query.where(Observation.farm_id == principal.farm_id)
         qualified_query = qualified_query.where(Observation.farm_id == principal.farm_id)
     imports = list(session.scalars(import_query))
+    import_rows = []
+    for item in imports:
+        row = as_dict(item)
+        artifact = session.get(Artifact, item.artifact_id)
+        row["filename"] = artifact.filename if artifact else None
+        import_rows.append(row)
     observations = session.scalar(observation_query) or 0
     qualified = session.scalar(qualified_query) or 0
     return {
         "project_id": principal.project_id,
-        "imports": [as_dict(item) for item in imports],
+        "imports": import_rows,
         "counts": {"observations_total": int(observations), "observations_qc_pass": int(qualified)},
         "kpi_state": "ENGINEERING_INTAKE_ONLY",
         "scientific_notice": "沒有合格快照與研究執行結果時，不顯示風險機率、效能或管理 KPI。",
@@ -407,6 +413,19 @@ def freeze_snapshot(request: FreezeRequest, principal: Principal = Depends(get_p
     session.add(snapshot)
     session.commit()
     return {"snapshot": as_dict(snapshot), "release_state": "FROZEN_FOR_RESEARCH_REVIEW_ONLY", "model_release": False}
+
+
+@app.get("/api/v1/snapshots")
+def list_snapshots(principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> list[dict[str, Any]]:
+    """List project-scoped immutable snapshots for research preparation."""
+    require(principal, "read")
+    snapshots = session.scalars(
+        select(Snapshot)
+        .where(Snapshot.project_id == principal.project_id)
+        .order_by(Snapshot.created_at.desc())
+        .limit(20)
+    )
+    return [as_dict(snapshot) for snapshot in snapshots]
 
 
 @app.post("/api/v1/analysis-jobs")
