@@ -79,6 +79,30 @@ def test_outbox_is_durable_when_celery_is_unavailable(monkeypatch: pytest.Monkey
         assert outbox.attempts == 1
 
 
+def test_dispatch_can_target_one_job_and_explicit_queue(monkeypatch: pytest.MonkeyPatch):
+    first = make_job()
+    target = make_job()
+    with SessionLocal.begin() as session:
+        enqueue_job(session, session.get(AnalysisJob, first.id))
+        enqueue_job(session, session.get(AnalysisJob, target.id))
+    dispatched: list[tuple[str, str, str]] = []
+    monkeypatch.setattr(dispatch_module, "celery_available", lambda: True)
+    monkeypatch.setattr(
+        dispatch_module,
+        "dispatch_task",
+        lambda job_id, *, task_id=None, queue="aqua-research": dispatched.append((job_id, str(task_id), queue)) or str(task_id),
+    )
+    with SessionLocal() as session:
+        summary = dispatch_pending_once(session, limit=1, job_id=target.id, queue="p14-aqua-research")
+        target_outbox = session.scalar(dispatch_module.select(dispatch_module.JobOutbox).where(dispatch_module.JobOutbox.job_id == target.id))
+        first_outbox = session.scalar(dispatch_module.select(dispatch_module.JobOutbox).where(dispatch_module.JobOutbox.job_id == first.id))
+    assert summary["dispatched"] == 1
+    assert summary["queue"] == "p14-aqua-research"
+    assert dispatched == [(target.id, target_outbox.id, "p14-aqua-research")]
+    assert target_outbox.status == "DISPATCHED"
+    assert first_outbox.status == "PENDING"
+
+
 def test_scheduler_lease_is_single_holder_and_outbox_dispatch_is_separate(monkeypatch: pytest.MonkeyPatch):
     monkeypatch.setattr(dispatch_module, "celery_available", lambda: False)
     with SessionLocal() as session:
