@@ -45,6 +45,8 @@ type AuditResponse = { events: AuditEvent[]; scope: string; source: string; filt
 type AuditIntegrity = { status: 'PASS' | 'BLOCKED'; checked_events: number; invalid_event_ids: string[]; scope: string; release_state: string; scientific_release: boolean; prediction_release: boolean }
 type LifecycleEvent = AuditEvent & { state: string }
 type JobLifecycleResponse = { job_id: string; current_status: string; scope: string; source: string; events: LifecycleEvent[]; release_state: string; scientific_release: boolean; prediction_release: boolean }
+type ComparisonRun = { job_id: string; job_type: string; snapshot_id: string; created_at: string; origin: string; verification_status: string; metrics_count: number; model_card_count: number; release_state: string }
+type ResearchComparison = { runs: ComparisonRun[]; metrics: ResearchMetric[]; figure: any; scope: string; source: string; release_state: string; scientific_release: boolean; prediction_release: boolean }
 
 const nav = ['總覽', '資料收件', '品質管理', '時間序列', '研究工作', '通知中心', '運維驗收', '稽核歷程']
 const navCapability: Record<string, Capability | undefined> = { '資料收件': 'read', '品質管理': 'read', '時間序列': 'read', '研究工作': 'read', '通知中心': 'read', '運維驗收': 'read', '稽核歷程': 'admin' }
@@ -124,7 +126,22 @@ function JobLifecyclePanel({ lifecycle }: { lifecycle: JobLifecycleResponse | nu
   return <section className="panel lifecycle-panel" aria-label="研究工作生命週期"><div className="panel-head"><div><div className="panel-kicker">P19 / JOB LIFECYCLE TRACE</div><h3>研究工作生命週期</h3></div><span className="source-badge">{lifecycle?.current_status ?? 'WAITING'}</span></div>{events.length ? <div className="lifecycle-list">{events.map((event) => <article className="lifecycle-row" key={event.id}><div className={`lifecycle-marker lifecycle-${event.state.toLowerCase()}`} aria-hidden="true" /><div className="lifecycle-copy"><div className="lifecycle-top"><strong>{event.action}</strong><span className={`state-chip state-${event.state.toLowerCase()}`}>{event.state}</span></div><div className="lifecycle-meta"><span>{event.actor_role} · {event.actor_id}</span><span>{formatDate(event.created_at)}</span><code>{event.event_hash.slice(0, 16)}…</code></div>{event.reason && <p>{event.reason}</p>}</div></article>)}</div> : <div className="empty lifecycle-empty">目前尚無研究工作稽核事件。</div>}<div className="lock-note lifecycle-note">來源：{lifecycle?.source ?? 'job-scoped append-only audit trail'} · {events.length} events · release state: LOCKED。</div></section>
 }
 
-function ResearchWorkspace({ jobs, research, lifecycle, releaseGate, imports, snapshots, canFreeze, canJobs, loading, onRefresh, userRole, onReview, onDownload, onCreateRevision, onFreeze, onCreateJob }: { jobs: ResearchJob[]; research: ResearchResult | null; lifecycle: JobLifecycleResponse | null; releaseGate: ReleaseGate | null; imports: ImportBatch[]; snapshots: SnapshotItem[]; canFreeze: boolean; canJobs: boolean; loading: boolean; onRefresh: () => void; userRole: string; onReview: (decision: 'APPROVE' | 'RETURN', reason: string) => Promise<void>; onDownload: (format: 'csv' | 'pdf') => Promise<void>; onCreateRevision: (reason: string) => Promise<void>; onFreeze: (payload: FreezePayload) => Promise<SnapshotItem | null>; onCreateJob: (payload: AnalysisJobPayload) => Promise<void> }) {
+function ResearchComparisonPanel({ jobs, comparison, loading, onCompare }: { jobs: ResearchJob[]; comparison: ResearchComparison | null; loading: boolean; onCompare: (jobIds: string[]) => Promise<void> }) {
+  const eligible = jobs.filter((job) => job.status === 'SUCCEEDED')
+  const [selectedIds, setSelectedIds] = useState<string[]>([])
+  useEffect(() => {
+    const eligibleIds = eligible.map((job) => job.id)
+    setSelectedIds((current) => {
+      const retained = current.filter((id) => eligibleIds.includes(id))
+      return retained.length ? retained : eligibleIds.slice(0, 2)
+    })
+  }, [jobs])
+  const toggle = (jobId: string) => setSelectedIds((current) => current.includes(jobId) ? current.filter((id) => id !== jobId) : [...current, jobId])
+  const metrics = comparison?.metrics ?? []
+  return <section className="panel comparison-panel" aria-label="研究工作比較"><div className="panel-head"><div><div className="panel-kicker">P20 / VERIFIED RUN COMPARISON</div><h3>研究工作比較</h3></div><span className="source-badge">{comparison?.runs.length ?? 0} runs</span></div><div className="comparison-controls"><div className="comparison-job-list">{eligible.length ? eligible.slice(0, 8).map((job) => <label key={job.id} className="comparison-job"><input type="checkbox" checked={selectedIds.includes(job.id)} onChange={() => toggle(job.id)} disabled={loading} /><span><strong>{job.id}</strong><small>{job.job_type} · {formatDate(job.created_at)}</small></span></label>) : <span className="muted">尚無已驗證研究工作可比較。</span>}</div><button className="button-secondary" disabled={loading || selectedIds.length === 0} onClick={() => void onCompare(selectedIds)}>{loading ? '比較中…' : '更新比較'}</button></div>{comparison?.runs.length ? <><div className="comparison-chart-wrap"><Plot data={comparison.figure.data} layout={{ ...comparison.figure.layout, autosize: true, height: 330, paper_bgcolor: 'transparent', plot_bgcolor: 'transparent', font: { color: '#54756d', size: 10 } }} config={{ responsive: true, displaylogo: false }} useResizeHandler style={{ width: '100%', height: '100%' }} /></div><div className="comparison-table-wrap"><table><thead><tr><th>job</th><th>type</th><th>metrics</th><th>model cards</th><th>verify</th></tr></thead><tbody>{comparison.runs.map((run) => <tr key={run.job_id}><td>{run.job_id}</td><td>{run.job_type}</td><td>{run.metrics_count}</td><td>{run.model_card_count}</td><td><span className={`state-chip state-${run.verification_status.toLowerCase()}`}>{run.verification_status}</span></td></tr>)}</tbody></table></div><div className="table-note">{metrics.length} metric rows 來自已驗證研究工作；圖表與表格均由 API 回傳，未在前端產生科研數值。</div></> : <div className="empty comparison-empty">選擇已驗證研究工作後，這裡會顯示 API 產生的比較圖與指標摘要。</div>}<div className="lock-note comparison-note">來源：{comparison?.source ?? 'verified research output / metrics.csv'} · scope {comparison?.scope ?? 'project'} · release state: LOCKED。</div></section>
+}
+
+function ResearchWorkspace({ jobs, research, lifecycle, comparison, comparisonLoading, releaseGate, imports, snapshots, canFreeze, canJobs, loading, onRefresh, onCompare, userRole, onReview, onDownload, onCreateRevision, onFreeze, onCreateJob }: { jobs: ResearchJob[]; research: ResearchResult | null; lifecycle: JobLifecycleResponse | null; comparison: ResearchComparison | null; comparisonLoading: boolean; releaseGate: ReleaseGate | null; imports: ImportBatch[]; snapshots: SnapshotItem[]; canFreeze: boolean; canJobs: boolean; loading: boolean; onRefresh: () => void; onCompare: (jobIds: string[]) => Promise<void>; userRole: string; onReview: (decision: 'APPROVE' | 'RETURN', reason: string) => Promise<void>; onDownload: (format: 'csv' | 'pdf') => Promise<void>; onCreateRevision: (reason: string) => Promise<void>; onFreeze: (payload: FreezePayload) => Promise<SnapshotItem | null>; onCreateJob: (payload: AnalysisJobPayload) => Promise<void> }) {
   const latestJob = jobs[0]
   const verified = research?.status === 'SUCCEEDED'
   const report = research?.report ?? {}
@@ -140,6 +157,8 @@ function ResearchWorkspace({ jobs, research, lifecycle, releaseGate, imports, sn
       <ResearchPreparationPanel imports={imports} snapshots={snapshots} canFreeze={canFreeze} canJobs={canJobs} loading={loading} onFreeze={onFreeze} onCreateJob={onCreateJob} />
 
       <JobLifecyclePanel lifecycle={lifecycle} />
+
+      <ResearchComparisonPanel jobs={jobs} comparison={comparison} loading={comparisonLoading} onCompare={onCompare} />
 
       {releaseGate && <ReleaseGatePanel gate={releaseGate} />}
 
@@ -221,6 +240,8 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
   const [jobs, setJobs] = useState<ResearchJob[]>([])
   const [research, setResearch] = useState<ResearchResult | null>(null)
   const [lifecycle, setLifecycle] = useState<JobLifecycleResponse | null>(null)
+  const [comparison, setComparison] = useState<ResearchComparison | null>(null)
+  const [comparisonLoading, setComparisonLoading] = useState(false)
   const [releaseGate, setReleaseGate] = useState<ReleaseGate | null>(null)
   const [notifications, setNotifications] = useState<NotificationResponse>({ notifications: [], unread_count: 0, scope: '', source: '' })
   const [operations, setOperations] = useState<OperationsStatus | null>(null)
@@ -230,6 +251,17 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
   const [researchLoading, setResearchLoading] = useState(false)
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
+
+  const compareResearchRuns = async (jobIds: string[]) => {
+    if (!jobIds.length) { setComparison(null); return }
+    setComparisonLoading(true)
+    try {
+      setComparison(await api<ResearchComparison>(`/api/v1/research-runs/compare?job_ids=${encodeURIComponent(jobIds.join(','))}`))
+    } catch (error) {
+      setComparison(null)
+      setMessage(`研究工作比較讀取失敗：${(error as Error).message}`)
+    } finally { setComparisonLoading(false) }
+  }
 
   const refresh = async () => {
     setResearchLoading(true)
@@ -252,8 +284,10 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
         const nextResearch = await api<ResearchResult>(`/api/v1/analysis-jobs/${latestSucceeded.id}/research`)
         const history = await api<RevisionHistory>(`/api/v1/analysis-jobs/${latestSucceeded.id}/history`)
         setResearch({ ...nextResearch, history })
+        try { setComparison(await api<ResearchComparison>(`/api/v1/research-runs/compare?job_ids=${encodeURIComponent(latestSucceeded.id)}`)) } catch { setComparison(null) }
       } else {
         setResearch(null)
+        setComparison(null)
       }
       const latestJob = nextJobs[0]
       if (latestJob) {
@@ -426,7 +460,7 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
           <div className="header-status"><span className="status-dot" />{statusLabel}<span className="auth-identity">{user.role} · {user.projectId}</span><button className="icon-button" title="重新整理" onClick={() => refresh().catch((error: Error) => setMessage(error.message))}>↻</button><button className="logout-button" onClick={() => { void logout() }}>登出</button></div>
         </header>
         {message && <div className="notice" role="status">{message}<button onClick={() => setMessage('')} aria-label="關閉訊息">×</button></div>}
-        {active === '資料收件' ? <div className="content"><IntakeWorkspace dashboard={dashboard} canImport={can('import')} userRole={user.role} file={file} onFileChange={setFile} preflight={preflight} busy={busy} onPreflight={submitImport} onSubmit={confirmImport} onIoT={sendSyntheticIoT} onSelectImport={selectImport} selectedImport={selectedImport} /></div> : active === '品質管理' ? <div className="content"><QualityWorkspace dashboard={dashboard} selectedImport={selectedImport} onSelectImport={selectImport} /></div> : active === '時間序列' ? <div className="content"><TimeSeriesWorkspace figure={figure} variable={variable} onVariableChange={setVariable} loading={researchLoading} /></div> : active === '研究工作' ? <div className="content"><ResearchWorkspace jobs={jobs} research={research} lifecycle={lifecycle} releaseGate={releaseGate} imports={dashboard?.imports ?? []} snapshots={snapshots} canFreeze={can('freeze')} canJobs={can('jobs')} loading={researchLoading || busy} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} userRole={user.role} onReview={submitReview} onDownload={downloadResearch} onCreateRevision={createRevision} onFreeze={freezeSnapshot} onCreateJob={createAnalysisJob} /></div> : active === '通知中心' ? <div className="content"><NotificationsWorkspace notifications={notifications.notifications} unreadCount={notifications.unread_count} loading={researchLoading} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} onRead={(id) => { api(`/api/v1/notifications/${id}/read`, { method: 'POST' }).then(() => refresh()).catch((error: Error) => setMessage(error.message)) }} onOpenResearch={() => setActive('研究工作')} /></div> : active === '運維驗收' ? <div className="content"><OperationsWorkspace operations={operations} loading={researchLoading} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} /></div> : active === '稽核歷程' ? <div className="content"><AuditWorkspace response={audit} integrity={auditIntegrity} loading={auditLoading} onRefresh={() => void loadAudit()} /></div> : <div className="content">
+        {active === '資料收件' ? <div className="content"><IntakeWorkspace dashboard={dashboard} canImport={can('import')} userRole={user.role} file={file} onFileChange={setFile} preflight={preflight} busy={busy} onPreflight={submitImport} onSubmit={confirmImport} onIoT={sendSyntheticIoT} onSelectImport={selectImport} selectedImport={selectedImport} /></div> : active === '品質管理' ? <div className="content"><QualityWorkspace dashboard={dashboard} selectedImport={selectedImport} onSelectImport={selectImport} /></div> : active === '時間序列' ? <div className="content"><TimeSeriesWorkspace figure={figure} variable={variable} onVariableChange={setVariable} loading={researchLoading} /></div> : active === '研究工作' ? <div className="content"><ResearchWorkspace jobs={jobs} research={research} lifecycle={lifecycle} comparison={comparison} comparisonLoading={comparisonLoading} releaseGate={releaseGate} imports={dashboard?.imports ?? []} snapshots={snapshots} canFreeze={can('freeze')} canJobs={can('jobs')} loading={researchLoading || busy} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} onCompare={compareResearchRuns} userRole={user.role} onReview={submitReview} onDownload={downloadResearch} onCreateRevision={createRevision} onFreeze={freezeSnapshot} onCreateJob={createAnalysisJob} /></div> : active === '通知中心' ? <div className="content"><NotificationsWorkspace notifications={notifications.notifications} unreadCount={notifications.unread_count} loading={researchLoading} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} onRead={(id) => { api(`/api/v1/notifications/${id}/read`, { method: 'POST' }).then(() => refresh()).catch((error: Error) => setMessage(error.message)) }} onOpenResearch={() => setActive('研究工作')} /></div> : active === '運維驗收' ? <div className="content"><OperationsWorkspace operations={operations} loading={researchLoading} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} /></div> : active === '稽核歷程' ? <div className="content"><AuditWorkspace response={audit} integrity={auditIntegrity} loading={auditLoading} onRefresh={() => void loadAudit()} /></div> : <div className="content">
           <section className="hero-grid">
             <div className="hero-copy"><div className="kicker">P0 → P1 / DATA TRUST LAYER</div><h2>資料收件與品質狀態</h2><p>人工檔案與虛構設備共用同一份資料契約；平台回傳來源、時間、單位、品質與研究工作狀態。</p><div className="hero-actions"><button className="button-primary" title={can('import') ? '前往資料收件' : '目前角色沒有寫入權限，將以唯讀模式查看'} onClick={() => setActive('資料收件')}>{can('import') ? '開始收件' : '查看收件'} <span>↗</span></button><button className="button-quiet" title="查看目前可見品質狀態" onClick={() => setActive('品質管理')}>查看品質狀態</button></div></div>
             <div className="hero-stamp"><div className="stamp-ring"><strong>P2</strong><span>OUTPUT<br />LOCKED</span></div><p>synthetic fixture<br />verified by API</p></div>
