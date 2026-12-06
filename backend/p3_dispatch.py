@@ -5,7 +5,7 @@ from __future__ import annotations
 from datetime import timedelta
 from typing import Any
 
-from sqlalchemy import select
+from sqlalchemy import and_, or_, select, update
 from sqlalchemy.orm import Session
 
 from .p1.db import AnalysisJob, JobOutbox, new_id, now_iso, record_audit_event
@@ -19,22 +19,42 @@ def _after(seconds: int) -> str:
 
 
 def enqueue_job(session: Session, job: AnalysisJob) -> JobOutbox:
+    existing = session.scalar(select(JobOutbox).where(JobOutbox.job_id == job.id))
+    if existing is not None:
+        return existing
     outbox = JobOutbox(
         id=new_id("outbox"), job_id=job.id, task_name="aqua_research.execute_analysis_job",
         status="PENDING", attempts=0, next_attempt_at=now_iso(), created_at=now_iso(),
     )
     session.add(outbox)
+    session.flush()
     return outbox
 
 
 def dispatch_pending_once(session: Session, *, limit: int = 20, job_id: str | None = None, queue: str = "aqua-research") -> dict[str, Any]:
-    query = select(JobOutbox).where(JobOutbox.status == "PENDING").order_by(JobOutbox.created_at).limit(limit)
+    now = now_iso()
+    eligible = or_(
+        JobOutbox.status == "PENDING",
+        and_(JobOutbox.status == "DISPATCHING", JobOutbox.next_attempt_at <= now),
+    )
+    query = select(JobOutbox).where(eligible).order_by(JobOutbox.created_at).limit(limit)
     if job_id:
-        query = select(JobOutbox).where(JobOutbox.status == "PENDING", JobOutbox.job_id == job_id).limit(limit)
+        query = select(JobOutbox).where(eligible, JobOutbox.job_id == job_id).limit(limit)
     rows = list(session.scalars(query))
     summary = {"inspected": len(rows), "dispatched": 0, "pending": 0, "failed_attempts": 0, "celery_available": celery_available(), "queue": queue}
     for outbox in rows:
-        outbox.attempts += 1
+        claimed = session.execute(
+            update(JobOutbox)
+            .where(JobOutbox.id == outbox.id, eligible)
+            .values(status="DISPATCHING", attempts=JobOutbox.attempts + 1, next_attempt_at=_after(30))
+        )
+        if claimed.rowcount != 1:
+            session.rollback()
+            continue
+        session.commit()
+        outbox = session.get(JobOutbox, outbox.id)
+        if outbox is None:
+            continue
         try:
             if not celery_available():
                 raise RuntimeError("Celery 套件或 broker 尚未可用。")
