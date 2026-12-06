@@ -15,7 +15,7 @@ from sqlalchemy.orm import Session
 
 from .auth import Principal, check_project, get_principal, require, require_role
 from .config import settings
-from .contracts import AnalysisJobRequest, FreezeRequest, IoTEvent, RevisionRequest, ReviewDecisionRequest, SubmitImportRequest
+from .contracts import AnalysisJobRequest, FreezeRequest, IoTEvent, QCReviewRequest, RevisionRequest, ReviewDecisionRequest, SubmitImportRequest
 from .db import AnalysisJob, Artifact, AuditEvent, Cycle, Device, Farm, ImportBatch, JobOutbox, Notification, Observation, Pond, Project, ReviewDecision, SchedulerLease, Snapshot, as_dict, compute_audit_event_hash, create_notification, get_session, init_schema, json_hash, new_id, now_iso, record_audit_event, set_session_context
 from .exports import build_csv, build_pdf
 from .importer import build_import_status, inspect_artifact, normalize_iot_event, persist_records, preflight_frame, standardize_frame
@@ -340,6 +340,52 @@ def submit_import(import_id: str, request: SubmitImportRequest, principal: Princ
     )
     session.commit()
     return {"import": as_dict(batch), "counts": counts, "source_provenance": {"source_id": f"file:{artifact.sha256}", "sha256": artifact.sha256, "original_retained_read_only": True}}
+
+
+@app.post("/api/v1/imports/{import_id}/qc-review")
+def review_import_qc(import_id: str, request: QCReviewRequest, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> dict[str, Any]:
+    """Apply one project-scoped QC decision to a batch awaiting human review."""
+    require(principal, "qc")
+    batch = session.get(ImportBatch, import_id)
+    if batch is None:
+        raise HTTPException(status_code=404, detail="找不到匯入批次。")
+    _scope(principal, batch.project_id, batch.farm_id)
+    if batch.status != "QC_REVIEW":
+        raise HTTPException(status_code=409, detail="只有 QC_REVIEW 批次可以提交 QC 決策。")
+    summary = dict(batch.qc_summary_json or {})
+    if summary.get("review"):
+        raise HTTPException(status_code=409, detail="此批次已經有 QC 決策，不可重複提交。")
+    previous_status = batch.status
+    next_status = "QC_PASS" if request.decision == "PASS" else "QC_REJECT"
+    review = {
+        "decision": request.decision,
+        "reason": request.reason.strip(),
+        "reviewer_id": principal.user_id,
+        "reviewer_role": principal.role,
+        "reviewed_at": now_iso(),
+    }
+    summary["review"] = review
+    batch.qc_summary_json = summary
+    batch.status = next_status
+    record_audit_event(
+        session,
+        project_id=batch.project_id,
+        actor_id=principal.user_id,
+        actor_role=principal.role,
+        action="QC_REVIEW_DECIDED",
+        resource_type="import_batch",
+        resource_id=batch.id,
+        reason=request.reason.strip(),
+        metadata={"decision": request.decision, "previous_status": previous_status, "new_status": next_status},
+    )
+    session.commit()
+    return {
+        "import": as_dict(batch),
+        "decision": review,
+        "release_state": "LOCKED",
+        "scientific_release": False,
+        "prediction_release": False,
+    }
 
 
 @app.post("/api/v1/iot/events")
