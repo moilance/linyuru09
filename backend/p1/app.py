@@ -1118,6 +1118,49 @@ def export_research_pdf(job_id: str, principal: Principal = Depends(get_principa
     )
 
 
+@app.get("/api/v1/analysis-jobs/{job_id}/exports.json")
+def export_research_json(job_id: str, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> Response:
+    """Export a redacted machine-readable reproducibility dossier for a verified draft."""
+    job, result, review = _reviewable_job(job_id, principal, session)
+    provenance = get_analysis_provenance(job_id, principal, session)
+    dossier = {
+        "schema_version": "p22-research-dossier-v1",
+        "job": provenance["job"],
+        "snapshot": provenance["snapshot"],
+        "sources": provenance["sources"],
+        "research_output": {
+            "origin": result.get("origin"),
+            "scientific_release": result.get("scientific_release"),
+            "prediction_release": result.get("prediction_release"),
+            "artifact_root": result.get("artifact_root"),
+            "engine_entrypoint": result.get("engine_entrypoint"),
+            "report": result.get("report", {}),
+            "model_cards": result.get("model_cards", []),
+            "metrics": result.get("metrics", []),
+            "verification": result.get("verification", {}),
+        },
+        "lifecycle": provenance["lifecycle"],
+        "review": as_dict(review) if review else None,
+        "scope": principal.project_id,
+        "source": "verified research output + provenance dossier",
+        "release_state": "LOCKED",
+        "scientific_release": False,
+        "prediction_release": False,
+    }
+    record_audit_event(
+        session, project_id=job.project_id, actor_id=principal.user_id, actor_role=principal.role,
+        action="RESEARCH_DRAFT_EXPORTED", resource_type="analysis_job", resource_id=job.id,
+        metadata={"format": "json", "schema_version": dossier["schema_version"], "review_id": review.id if review else None},
+    )
+    session.commit()
+    content = json.dumps(dossier, ensure_ascii=False, indent=2, sort_keys=True)
+    return Response(
+        content=content,
+        media_type="application/json; charset=utf-8",
+        headers={"Content-Disposition": f'attachment; filename="research-dossier-{job.id}.json"'},
+    )
+
+
 # Keep direct TestClient use deterministic as well as ASGI startup use.
 init_schema()
 
