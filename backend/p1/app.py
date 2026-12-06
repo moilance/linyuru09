@@ -738,13 +738,13 @@ def list_snapshots(principal: Principal = Depends(get_principal), session: Sessi
     return [as_dict(snapshot) for snapshot in snapshots]
 
 
-@app.get("/api/v1/snapshots/{snapshot_id}/manifest-verification")
-def verify_snapshot_manifest(snapshot_id: str, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> dict[str, Any]:
-    """Recompute an immutable snapshot manifest against persisted sources and observations."""
-    require(principal, "read")
-    snapshot = session.get(Snapshot, snapshot_id)
-    if snapshot is None or snapshot.project_id != principal.project_id:
-        raise HTTPException(status_code=404, detail="找不到 snapshot 或 scope 不符。")
+def _verify_snapshot_manifest(snapshot: Snapshot, principal: Principal, session: Session) -> dict[str, Any]:
+    """Recompute an immutable snapshot manifest against persisted sources and observations.
+
+    This is the single integrity verifier used by both the read-only verification API
+    and the research-job creation gate.  Keeping both paths on the same calculation
+    prevents a UI-only PASS from diverging from the server-side research decision.
+    """
     manifest = snapshot.manifest_json or {}
     import_ids = list(manifest.get("import_ids") or [])
     observation_ids = list(manifest.get("observation_ids") or [])
@@ -796,6 +796,16 @@ def verify_snapshot_manifest(snapshot_id: str, principal: Principal = Depends(ge
     }
 
 
+@app.get("/api/v1/snapshots/{snapshot_id}/manifest-verification")
+def verify_snapshot_manifest(snapshot_id: str, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> dict[str, Any]:
+    """Recompute an immutable snapshot manifest against persisted sources and observations."""
+    require(principal, "read")
+    snapshot = session.get(Snapshot, snapshot_id)
+    if snapshot is None or snapshot.project_id != principal.project_id:
+        raise HTTPException(status_code=404, detail="找不到 snapshot 或 scope 不符。")
+    return _verify_snapshot_manifest(snapshot, principal, session)
+
+
 @app.post("/api/v1/analysis-jobs")
 def create_analysis_job(request: AnalysisJobRequest, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> JSONResponse:
     require(principal, "jobs")
@@ -805,6 +815,59 @@ def create_analysis_job(request: AnalysisJobRequest, principal: Principal = Depe
     existing = session.scalar(select(AnalysisJob).where(AnalysisJob.idempotency_key == request.idempotency_key))
     if existing:
         return JSONResponse(status_code=200, content={"job": as_dict(existing), "idempotent": True, "worker": "CELERY_NOT_CONNECTED"})
+    try:
+        verification = _verify_snapshot_manifest(snapshot, principal, session)
+    except HTTPException as error:
+        # Missing source rows are also an integrity failure.  Preserve the
+        # existing HTTP semantics while recording why research creation was
+        # blocked before re-raising a compact, machine-readable 409.
+        if error.status_code == 404:
+            raise
+        blocking_codes = ["MANIFEST_SOURCE_REFERENCE"]
+        record_audit_event(
+            session, project_id=principal.project_id, actor_id=principal.user_id, actor_role=principal.role,
+            action="ANALYSIS_JOB_BLOCKED_MANIFEST_INTEGRITY", resource_type="snapshot", resource_id=snapshot.id,
+            reason="研究工作建立被 manifest integrity gate 阻擋。",
+            metadata={"snapshot_id": snapshot.id, "job_type": request.job_type, "blocking_codes": blocking_codes, "error": str(error.detail)},
+        )
+        session.commit()
+        raise HTTPException(
+            status_code=409,
+            detail={"message": "snapshot manifest integrity gate 未通過，研究工作未建立。", "blocking_codes": blocking_codes, "verification_status": "BLOCKED"},
+        ) from error
+
+    if verification["verification_status"] != "PASS":
+        blocking_codes = [check["code"] for check in verification["checks"] if check["status"] != "PASS"]
+        record_audit_event(
+            session, project_id=principal.project_id, actor_id=principal.user_id, actor_role=principal.role,
+            action="ANALYSIS_JOB_BLOCKED_MANIFEST_INTEGRITY", resource_type="snapshot", resource_id=snapshot.id,
+            reason="研究工作建立被 manifest integrity gate 阻擋。",
+            metadata={
+                "snapshot_id": snapshot.id, "job_type": request.job_type, "blocking_codes": blocking_codes,
+                "manifest_sha256": verification["manifest_sha256"], "recomputed_manifest_sha256": verification["recomputed_manifest_sha256"],
+            },
+        )
+        session.commit()
+        raise HTTPException(
+            status_code=409,
+            detail={
+                "message": "snapshot manifest integrity gate 未通過，研究工作未建立。",
+                "blocking_codes": blocking_codes,
+                "verification_status": verification["verification_status"],
+                "manifest_sha256": verification["manifest_sha256"],
+                "recomputed_manifest_sha256": verification["recomputed_manifest_sha256"],
+            },
+        )
+
+    record_audit_event(
+        session, project_id=principal.project_id, actor_id=principal.user_id, actor_role=principal.role,
+        action="SNAPSHOT_MANIFEST_VERIFIED_FOR_ANALYSIS", resource_type="snapshot", resource_id=snapshot.id,
+        reason="研究工作建立前通過 snapshot manifest integrity gate。",
+        metadata={
+            "snapshot_id": snapshot.id, "job_type": request.job_type,
+            "manifest_sha256": verification["manifest_sha256"], "verification_status": verification["verification_status"],
+        },
+    )
     job = AnalysisJob(
         id=new_id("job"), project_id=principal.project_id, snapshot_id=snapshot.id, job_type=request.job_type,
         status="QUEUED", idempotency_key=request.idempotency_key, parameters_json=request.parameters,
