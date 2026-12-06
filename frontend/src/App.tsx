@@ -40,9 +40,11 @@ type OperationsStatus = {
   scheduler: { lease: { holder_id: string; lease_until: string; heartbeat_at: string } | null; watchdog_timeout_seconds: number }
   release: { origin: string; scientific_release: boolean; prediction_release: boolean; locked: boolean; metric: string }
 }
+type AuditEvent = { id: string; project_id: string; actor_id: string; actor_role: string; action: string; resource_type: string; resource_id: string; reason?: string | null; metadata_json: Record<string, unknown>; created_at: string; event_hash: string }
+type AuditResponse = { events: AuditEvent[]; scope: string; source: string; filters: { action?: string | null; resource_type?: string | null; limit: number } }
 
-const nav = ['總覽', '資料收件', '品質管理', '時間序列', '研究工作', '通知中心', '運維驗收']
-const navCapability: Record<string, Capability | undefined> = { '資料收件': 'read', '品質管理': 'read', '時間序列': 'read', '研究工作': 'read', '通知中心': 'read', '運維驗收': 'read' }
+const nav = ['總覽', '資料收件', '品質管理', '時間序列', '研究工作', '通知中心', '運維驗收', '稽核歷程']
+const navCapability: Record<string, Capability | undefined> = { '資料收件': 'read', '品質管理': 'read', '時間序列': 'read', '研究工作': 'read', '通知中心': 'read', '運維驗收': 'read', '稽核歷程': 'admin' }
 const formatNumber = (value: unknown, digits = 2) => typeof value === 'number' ? value.toFixed(digits) : '—'
 const formatDate = (value?: string | null) => value ? new Date(value).toLocaleString('zh-TW') : '—'
 
@@ -163,6 +165,14 @@ function OperationsWorkspace({ operations, loading, onRefresh }: { operations: O
   )
 }
 
+function AuditWorkspace({ response, loading, onRefresh }: { response: AuditResponse | null; loading: boolean; onRefresh: () => void }) {
+  const events = response?.events ?? []
+  return <div className="audit-workspace" data-enter>
+    <section className="audit-hero"><div><div className="kicker">P16 / APPEND-ONLY GOVERNANCE TRACE</div><h2>稽核歷程</h2><p>只呈現目前 project scope 的關鍵操作紀錄；事件與操作同一交易寫入，保留 actor、資源、理由與事件雜湊。</p></div><div className="audit-hero-meta"><strong>{events.length}</strong><span>recent events</span><small>{response?.scope ?? '等待 API'}</small></div></section>
+    <section className="panel audit-panel" aria-label="project 稽核事件"><div className="panel-head"><div><div className="panel-kicker">AUDIT EVENTS / READ ONLY</div><h3>操作紀錄</h3></div><button className="button-outline" onClick={onRefresh} disabled={loading}>{loading ? '讀取中…' : '重新整理'}</button></div>{events.length ? <div className="audit-list">{events.map((event) => <article className="audit-row" key={event.id}><div className="audit-mark">↳</div><div className="audit-copy"><div className="audit-top"><strong>{event.action}</strong><span>{event.resource_type} · {event.resource_id}</span></div><div className="audit-meta"><span>{event.actor_role} · {event.actor_id}</span><span>{formatDate(event.created_at)}</span><code>{event.event_hash.slice(0, 16)}…</code></div>{event.reason && <p>{event.reason}</p>}</div></article>)}</div> : <div className="audit-empty"><span>◎</span><div><h3>目前沒有稽核事件</h3><p>完成收件、凍結、研究工作或審查等操作後，這裡會顯示 append-only 事件。</p></div></div>}<div className="lock-note audit-note">來源：{response?.source ?? 'project-scoped audit query'} · 唯讀查詢 · 不含 raw payload、token 或 secret · research release LOCKED</div></section>
+  </div>
+}
+
 function ImportStatus({ status }: { status: string }) {
   return <span className={`pill ${status.toLowerCase()}`}>{status}</span>
 }
@@ -203,6 +213,8 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
   const [releaseGate, setReleaseGate] = useState<ReleaseGate | null>(null)
   const [notifications, setNotifications] = useState<NotificationResponse>({ notifications: [], unread_count: 0, scope: '', source: '' })
   const [operations, setOperations] = useState<OperationsStatus | null>(null)
+  const [audit, setAudit] = useState<AuditResponse | null>(null)
+  const [auditLoading, setAuditLoading] = useState(false)
   const [researchLoading, setResearchLoading] = useState(false)
   const [message, setMessage] = useState('')
   const [busy, setBusy] = useState(false)
@@ -255,7 +267,16 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
     }
   }
 
+  const loadAudit = async () => {
+    if (!can('admin')) return
+    setAuditLoading(true)
+    try { setAudit(await api<AuditResponse>('/api/v1/audit-events?limit=100')) }
+    catch (error) { setMessage(`稽核歷程讀取失敗：${(error as Error).message}`) }
+    finally { setAuditLoading(false) }
+  }
+
   useEffect(() => { refresh().catch((error: Error) => setMessage(error.message)) }, [variable])
+  useEffect(() => { if (active === '稽核歷程') void loadAudit() }, [active])
 
   const submitImport = async () => {
     if (!can('import')) { setMessage(`角色 ${user.role} 沒有資料收件權限。`); return }
@@ -369,7 +390,7 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
         <div className="role-card" aria-label="角色權限">
           <div className="panel-kicker">AUTHORIZATION</div>
           <strong>{user.role}</strong>
-          <div className="capability-list">{(['read', 'import', 'qc', 'jobs', 'freeze'] as Capability[]).map((capability) => <span className={can(capability) ? 'capability-chip allowed' : 'capability-chip'} key={capability}>{CAPABILITY_LABELS[capability]}</span>)}</div>
+            <div className="capability-list">{(['read', 'import', 'qc', 'jobs', 'freeze', 'admin'] as Capability[]).map((capability) => <span className={can(capability) ? 'capability-chip allowed' : 'capability-chip'} key={capability}>{CAPABILITY_LABELS[capability]}</span>)}</div>
         </div>
         <div className="rail-foot"><span className="pulse" /> LOCAL / SYNTHETIC ONLY<br /><small>verified output · release LOCKED</small></div>
       </aside>
@@ -379,7 +400,7 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
           <div className="header-status"><span className="status-dot" />{statusLabel}<span className="auth-identity">{user.role} · {user.projectId}</span><button className="icon-button" title="重新整理" onClick={() => refresh().catch((error: Error) => setMessage(error.message))}>↻</button><button className="logout-button" onClick={() => { void logout() }}>登出</button></div>
         </header>
         {message && <div className="notice" role="status">{message}<button onClick={() => setMessage('')} aria-label="關閉訊息">×</button></div>}
-        {active === '資料收件' ? <div className="content"><IntakeWorkspace dashboard={dashboard} canImport={can('import')} userRole={user.role} file={file} onFileChange={setFile} preflight={preflight} busy={busy} onPreflight={submitImport} onSubmit={confirmImport} onIoT={sendSyntheticIoT} onSelectImport={selectImport} selectedImport={selectedImport} /></div> : active === '品質管理' ? <div className="content"><QualityWorkspace dashboard={dashboard} selectedImport={selectedImport} onSelectImport={selectImport} /></div> : active === '時間序列' ? <div className="content"><TimeSeriesWorkspace figure={figure} variable={variable} onVariableChange={setVariable} loading={researchLoading} /></div> : active === '研究工作' ? <div className="content"><ResearchWorkspace jobs={jobs} research={research} releaseGate={releaseGate} imports={dashboard?.imports ?? []} snapshots={snapshots} canFreeze={can('freeze')} canJobs={can('jobs')} loading={researchLoading || busy} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} userRole={user.role} onReview={submitReview} onDownload={downloadResearch} onCreateRevision={createRevision} onFreeze={freezeSnapshot} onCreateJob={createAnalysisJob} /></div> : active === '通知中心' ? <div className="content"><NotificationsWorkspace notifications={notifications.notifications} unreadCount={notifications.unread_count} loading={researchLoading} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} onRead={(id) => { api(`/api/v1/notifications/${id}/read`, { method: 'POST' }).then(() => refresh()).catch((error: Error) => setMessage(error.message)) }} onOpenResearch={() => setActive('研究工作')} /></div> : active === '運維驗收' ? <div className="content"><OperationsWorkspace operations={operations} loading={researchLoading} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} /></div> : <div className="content">
+        {active === '資料收件' ? <div className="content"><IntakeWorkspace dashboard={dashboard} canImport={can('import')} userRole={user.role} file={file} onFileChange={setFile} preflight={preflight} busy={busy} onPreflight={submitImport} onSubmit={confirmImport} onIoT={sendSyntheticIoT} onSelectImport={selectImport} selectedImport={selectedImport} /></div> : active === '品質管理' ? <div className="content"><QualityWorkspace dashboard={dashboard} selectedImport={selectedImport} onSelectImport={selectImport} /></div> : active === '時間序列' ? <div className="content"><TimeSeriesWorkspace figure={figure} variable={variable} onVariableChange={setVariable} loading={researchLoading} /></div> : active === '研究工作' ? <div className="content"><ResearchWorkspace jobs={jobs} research={research} releaseGate={releaseGate} imports={dashboard?.imports ?? []} snapshots={snapshots} canFreeze={can('freeze')} canJobs={can('jobs')} loading={researchLoading || busy} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} userRole={user.role} onReview={submitReview} onDownload={downloadResearch} onCreateRevision={createRevision} onFreeze={freezeSnapshot} onCreateJob={createAnalysisJob} /></div> : active === '通知中心' ? <div className="content"><NotificationsWorkspace notifications={notifications.notifications} unreadCount={notifications.unread_count} loading={researchLoading} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} onRead={(id) => { api(`/api/v1/notifications/${id}/read`, { method: 'POST' }).then(() => refresh()).catch((error: Error) => setMessage(error.message)) }} onOpenResearch={() => setActive('研究工作')} /></div> : active === '運維驗收' ? <div className="content"><OperationsWorkspace operations={operations} loading={researchLoading} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} /></div> : active === '稽核歷程' ? <div className="content"><AuditWorkspace response={audit} loading={auditLoading} onRefresh={() => void loadAudit()} /></div> : <div className="content">
           <section className="hero-grid">
             <div className="hero-copy"><div className="kicker">P0 → P1 / DATA TRUST LAYER</div><h2>資料收件與品質狀態</h2><p>人工檔案與虛構設備共用同一份資料契約；平台回傳來源、時間、單位、品質與研究工作狀態。</p><div className="hero-actions"><button className="button-primary" title={can('import') ? '前往資料收件' : '目前角色沒有寫入權限，將以唯讀模式查看'} onClick={() => setActive('資料收件')}>{can('import') ? '開始收件' : '查看收件'} <span>↗</span></button><button className="button-quiet" title="查看目前可見品質狀態" onClick={() => setActive('品質管理')}>查看品質狀態</button></div></div>
             <div className="hero-stamp"><div className="stamp-ring"><strong>P2</strong><span>OUTPUT<br />LOCKED</span></div><p>synthetic fixture<br />verified by API</p></div>
