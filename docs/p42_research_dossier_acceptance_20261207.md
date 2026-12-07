@@ -2,7 +2,7 @@
 
 日期：2026-12-07（Asia/Taipei）  
 階段：P42 使用者產品化／研究輸出下載  
-狀態：本機驗收完成，等待此 PR 的 GitHub Actions 完整驗收
+狀態：驗收完成
 
 ## 交付內容
 
@@ -30,4 +30,12 @@ P42 在研究工作結果頁新增一個 API 驅動的「研究結果 dossier」
 
 ## GitHub Actions
 
-此文件建立時 CI 尚在執行；完成後將補記 `role-permissions` run ID、commit SHA、結果與時間，作為合併前證據。
+PR #46 的 `role-permissions` run #377（run id `47837670997`，head `7d0abb214c5f5b220120b530644dedf987fb17a6`）：PASS。
+
+- backend/API 負向測試：PASS。
+- frontend unit tests 與 production build：PASS。
+- ephemeral OIDC fixture、Keycloak、OIDC API：PASS。
+- 六角色權限與跨 project 負向測試：PASS。
+- 研究工作目錄、研究結果、dossier 與物種流程：PASS。
+- dossier PDF 實際下載：PASS。
+- Chromium desktop 與 mobile viewport：PASS。
