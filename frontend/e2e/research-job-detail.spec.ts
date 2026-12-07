@@ -35,7 +35,7 @@ test('viewer can inspect a project-scoped research execution timeline', async ({
     await expect(timeline).toContainText('LOCKED')
     await expect(page.locator('.execution-event')).toHaveCount(await page.locator('.execution-event').count())
   } else {
-    await expect(page.getByText('先從研究工作目錄選取一筆工作，這裡會顯示其執行詳情。')).toHaveCount(0)
+    await expect(page.getByText('目前尚無此研究工作的執行事件；事件會由 API 稽核歷程產生。')).toBeVisible()
   }
   await expect(page.locator('html')).toHaveJSProperty('scrollWidth', await page.locator('html').evaluate((node) => node.clientWidth))
 })
