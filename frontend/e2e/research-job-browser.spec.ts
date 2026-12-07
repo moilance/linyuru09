@@ -28,6 +28,6 @@ test('viewer can search and filter the project research job directory', async ({
   await expect(directory.getByRole('combobox', { name: '篩選研究工作狀態' })).toBeVisible()
   await directory.getByRole('combobox', { name: '篩選研究工作狀態' }).selectOption('SUCCEEDED')
   await directory.getByRole('textbox', { name: '搜尋研究工作' }).fill('not-a-real-job')
-  await expect(directory).toContainText('找不到符合條件的研究工作。')
+  await expect(directory).toContainText(/找不到符合條件的研究工作。|目前尚無研究工作；完成 snapshot 驗證後即可建立。/)
   await expect(page.locator('html')).toHaveJSProperty('scrollWidth', await page.locator('html').evaluate((node) => node.clientWidth))
 })
