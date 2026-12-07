@@ -1224,6 +1224,51 @@ def get_analysis_job_lifecycle(job_id: str, principal: Principal = Depends(get_p
     }
 
 
+@app.get("/api/v1/analysis-jobs/{job_id}/download-history")
+def get_analysis_job_download_history(job_id: str, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> dict[str, Any]:
+    """Return the redacted, project-scoped audit trail for research dossier downloads."""
+    require(principal, "read")
+    job = session.get(AnalysisJob, job_id)
+    if job is None or job.project_id != principal.project_id:
+        raise HTTPException(status_code=404, detail="找不到研究工作或不在目前 project scope。")
+    events = list(
+        session.scalars(
+            select(AuditEvent)
+            .where(
+                AuditEvent.project_id == principal.project_id,
+                AuditEvent.resource_type == "analysis_job",
+                AuditEvent.resource_id == job.id,
+                AuditEvent.action == "RESEARCH_DRAFT_EXPORTED",
+            )
+            .order_by(AuditEvent.created_at.desc(), AuditEvent.id.desc())
+        )
+    )
+    return {
+        "job_id": job.id,
+        "events": [
+            {
+                "id": event.id,
+                "format": str((event.metadata_json or {}).get("format", "unknown")).upper(),
+                "actor_id": event.actor_id,
+                "actor_role": event.actor_role,
+                "created_at": event.created_at,
+                "event_hash": event.event_hash,
+                "metadata": {
+                    key: value
+                    for key, value in (event.metadata_json or {}).items()
+                    if key in {"format", "schema_version", "review_id"}
+                },
+            }
+            for event in events
+        ],
+        "scope": principal.project_id,
+        "source": "analysis job export audit trail",
+        "release_state": "LOCKED",
+        "scientific_release": False,
+        "prediction_release": False,
+    }
+
+
 @app.get("/api/v1/analysis-jobs/{job_id}/research")
 def get_research_result(job_id: str, principal: Principal = Depends(get_principal), session: Session = Depends(db_session)) -> Any:
     """Return only verified P2 output already persisted by the independent worker."""
