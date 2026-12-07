@@ -30,4 +30,4 @@
 - 前台目標文案掃描
 - GitHub Actions：backend/API 負向測試、OIDC、Keycloak、Chromium、六角色、物種流程與 mobile viewport E2E
 
-本機瀏覽器服務目前未同時啟動，因此工作目錄的實際瀏覽器驗收由 PR CI 乾淨 runner 執行。
+本機瀏覽器服務目前未同時啟動，因此工作目錄的實際瀏覽器驗收由 PR CI 乾淨 runner 執行。\n\n## 驗收結果\n\nGitHub Actions PR run #357：PASS。\n\n- backend 與 API 負向測試：PASS\n- frontend unit tests / build：PASS\n- 本機 OIDC 與 Keycloak：PASS\n- 六角色權限與負向 E2E：PASS\n- 研究工作目錄搜尋／狀態篩選：PASS\n- 物種資料流程與 mobile viewport E2E：PASS\n\n結論：P40 已通過使用者可見功能、角色隔離、文案與手機版回歸驗收。\n
