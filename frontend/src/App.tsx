@@ -547,7 +547,7 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
     }
   }
 
-  const refresh = async () => {
+  const refresh = async (preferredJobId?: string) => {
     setResearchLoading(true)
     try {
       const [nextDashboard, nextSnapshots, nextReadiness, nextQualitySummary, nextJobs, nextOperations, nextNotifications, nextDeadLetters, nextDemoCatalog] = await Promise.all([api<Dashboard>('/api/v1/dashboard'), api<SnapshotItem[]>('/api/v1/snapshots'), api<ResearchReadiness>('/api/v1/research-readiness'), api<QualitySummary>(`/api/v1/observations/quality-summary?farm_id=${encodeURIComponent(user.farmId ?? 'SYN-FARM-01')}`), api<ResearchJob[]>('/api/v1/analysis-jobs'), api<OperationsStatus>('/api/v1/operations/status'), api<NotificationResponse>('/api/v1/notifications'), api<DeadLetterResponse>('/api/v1/operations/dead-letters'), api<DemoCatalog>('/api/v1/demo/species')])
@@ -568,7 +568,7 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
         setFigure(null)
         setMessage((error as Error).message)
       }
-      const selectedJob = nextJobs.find((job) => job.id === selectedJobId) ?? nextJobs.find((job) => job.status === 'SUCCEEDED') ?? nextJobs[0]
+      const selectedJob = nextJobs.find((job) => job.id === preferredJobId) ?? nextJobs.find((job) => job.id === selectedJobId) ?? nextJobs.find((job) => job.status === 'SUCCEEDED') ?? nextJobs[0]
       if (selectedJob) {
         await loadJobContext(selectedJob)
       } else {
@@ -714,7 +714,7 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
       const result = await api<{ job: ResearchJob; worker: string }>('/api/v1/analysis-jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
       setSelectedJobId(result.job.id)
       setMessage(`研究工作已入列：${result.job.status} · ${result.worker}；release state 仍為 LOCKED。`)
-      await refresh()
+      await refresh(result.job.id)
       return result.job
     } catch (error) { setMessage((error as Error).message); return null } finally { setBusy(false) }
   }
