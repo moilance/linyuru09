@@ -107,7 +107,7 @@ test('independent local worker persists verified result for the React workspace'
   const pdfDownload = page.waitForEvent('download')
   await dossier.getByRole('button', { name: '下載 PDF dossier', exact: true }).click()
   await expect((await pdfDownload).suggestedFilename()).toMatch(/\.pdf$/)
-  await expect(page.getByRole('button', { name: '下載 JSON dossier', exact: true })).toBeVisible()
+  await expect(dossier.getByRole('button', { name: '下載 JSON dossier', exact: true })).toBeVisible()
   await expect(page.locator('.research-workspace')).toContainText('SYNTHETIC_ONLY')
   await expect(page.locator('.release-seal')).toContainText('LOCKED')
 
