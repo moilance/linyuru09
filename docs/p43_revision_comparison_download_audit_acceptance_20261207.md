@@ -2,7 +2,7 @@
 
 日期：2026-12-07（Asia/Taipei）  
 階段：P43 研究版本追蹤／下載稽核  
-狀態：本機驗收完成，等待此 PR 的 GitHub Actions 完整驗收
+狀態：驗收完成
 
 ## 交付內容
 
@@ -28,4 +28,11 @@
 
 ## GitHub Actions
 
-此文件建立時 CI 尚在執行；完成後將補記 `role-permissions` run ID、commit SHA、結果與時間，作為合併前證據。
+PR #47 的 `role-permissions` run #383（run id `47846794432`，head `84df1f7be7eb433c1f57a9b9af099962dbd83126`）：PASS。
+
+- backend/API 回歸與 `tests_p43`：PASS。
+- frontend unit tests 與 production build：PASS。
+- ephemeral OIDC fixture、Keycloak、OIDC API：PASS。
+- 六角色權限與跨 project 負向測試：PASS。
+- 研究結果、dossier 下載、版本比較與物種流程：PASS。
+- Chromium desktop 與 mobile viewport：PASS。
