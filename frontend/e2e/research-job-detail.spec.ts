@@ -35,7 +35,6 @@ test('viewer can inspect a project-scoped research execution timeline', async ({
     await expect(timeline).toContainText('背景 worker')
     await expect(timeline).toContainText('RELEASE STATE')
     await expect(timeline).toContainText('LOCKED')
-    await expect(page.locator('.execution-event')).toHaveCount(await page.locator('.execution-event').count())
   }
   await expect(page.locator('html')).toHaveJSProperty('scrollWidth', await page.locator('html').evaluate((node) => node.clientWidth))
 })

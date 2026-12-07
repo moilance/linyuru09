@@ -28,7 +28,14 @@
 
 ## CI 驗收
 
-待 PR 建立後記錄完整 run：backend/API 負向測試、前端 build、OIDC／Keycloak、六角色、研究工作詳情與手機版 E2E 均需通過。
+PR #45 的 GitHub Actions run #367（run id `47811055541`，head `7a06d55`）：PASS。
+
+- backend/API 負向測試：PASS。
+- frontend unit tests 與 production build：PASS。
+- ephemeral OIDC fixture、Keycloak、OIDC API：PASS。
+- 六角色權限與跨 project 負向測試：PASS。
+- 研究工作目錄、研究工作詳情、分析執行時間線、物種流程：PASS。
+- Chromium desktop 與 mobile viewport：PASS。
 
 ## 研究狀態
 
