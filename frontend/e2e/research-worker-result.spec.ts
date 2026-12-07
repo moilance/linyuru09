@@ -99,7 +99,7 @@ test('independent local worker persists verified result for the React workspace'
   await expect(page.locator('.reproducibility-panel')).toContainText('SOURCE ARTIFACT INDEX')
   const dossier = page.getByRole('region', { name: '研究結果 dossier' })
   await expect(dossier).toBeVisible()
-  await expect(dossier).toContainText('研究工作 dossier')
+  await expect(dossier).toContainText('研究結果 dossier')
   await expect(dossier).toContainText('執行證據摘要')
   await expect(dossier).toContainText('研究執行事件')
   await expect(dossier).toContainText('LOCKED')
