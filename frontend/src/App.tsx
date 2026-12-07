@@ -26,6 +26,7 @@ type AnalysisJobPayload = { snapshot_id: string; job_type: JobType; idempotency_
 type ResearchJob = { id: string; status: string; job_type: string; snapshot_id?: string; created_at: string; claimed_at?: string | null; heartbeat_at?: string | null; result_json?: Record<string, unknown> | null }
 type ModelCard = { cohort: string; tier: string; model_type?: string; train_n?: number; selected_C?: number; feature_count?: number; features?: string[]; data_origin?: string }
 type ResearchMetric = { cohort: string; partition: string; tier: string; n?: number; events?: number; brier?: number; auc?: number; ap?: number; log_loss?: number; origin?: string }
+type ResearchJobDetail = { job: ResearchJob; worker: string; research_result_available: boolean; scientific_release: boolean }
 type ReviewDecision = { id: string; decision: 'APPROVE' | 'RETURN'; reason: string; reviewer_id: string; reviewer_role: string; created_at: string; result_hash: string }
 type RevisionItem = { id: string; status: string; snapshot_id: string; created_by: string; created_at: string; revision_no: number; revision_of_job_id?: string | null; revision_note?: string | null; reviews: ReviewDecision[]; is_current: boolean }
 type RevisionHistory = { root_job_id: string; current_job_id: string; revisions: RevisionItem[]; release_state: string }
@@ -180,6 +181,51 @@ function JobLifecyclePanel({ lifecycle }: { lifecycle: JobLifecycleResponse | nu
   return <section className="panel lifecycle-panel" aria-label="研究工作生命週期"><div className="panel-head"><div><div className="panel-kicker">P19 / JOB LIFECYCLE TRACE</div><h3>研究工作生命週期</h3></div><span className="source-badge">{lifecycle?.current_status ?? 'WAITING'}</span></div>{events.length ? <div className="lifecycle-list">{events.map((event) => <article className="lifecycle-row" key={event.id}><div className={`lifecycle-marker lifecycle-${event.state.toLowerCase()}`} aria-hidden="true" /><div className="lifecycle-copy"><div className="lifecycle-top"><strong>{event.action}</strong><span className={`state-chip state-${event.state.toLowerCase()}`}>{event.state}</span></div><div className="lifecycle-meta"><span>{event.actor_role} · {event.actor_id}</span><span>{formatDate(event.created_at)}</span><code>{event.event_hash.slice(0, 16)}…</code></div>{event.reason && <p>{event.reason}</p>}</div></article>)}</div> : <div className="empty lifecycle-empty">目前尚無研究工作稽核事件。</div>}<div className="lock-note lifecycle-note">來源：{lifecycle?.source ?? 'job-scoped append-only audit trail'} · {events.length} events · release state: LOCKED。</div></section>
 }
 
+const lifecycleActionLabels: Record<string, string> = {
+  ANALYSIS_JOB_CREATED: '研究工作建立',
+  ANALYSIS_JOB_DISPATCHED: '送入背景工作',
+  ANALYSIS_JOB_DISPATCH_FAILED: '背景工作送出失敗',
+  ANALYSIS_JOB_RUNNING: 'worker 開始執行',
+  ANALYSIS_JOB_RETRY_REQUESTED: '要求重試',
+  ANALYSIS_JOB_RETRY_SCHEDULED: '排定重試',
+  ANALYSIS_JOB_RETRY_EXHAUSTED: '重試次數用盡',
+  ANALYSIS_JOB_DUPLICATE_DELIVERY_IGNORED: '忽略重複投遞',
+  ANALYSIS_JOB_BLOCKED_MANIFEST_INTEGRITY: 'manifest 完整性阻擋',
+  ANALYSIS_JOB_BLOCKED_WORKER_MANIFEST_INTEGRITY: 'worker 二次驗證阻擋',
+  ANALYSIS_JOB_SUCCEEDED: '研究輸出完成',
+  ANALYSIS_JOB_FAILED: '研究工作失敗',
+  ANALYSIS_JOB_WATCHDOG_FAILED: 'heartbeat 逾時失敗',
+  ANALYSIS_JOB_DEAD_LETTERED: '移入失敗隔離區',
+  ANALYSIS_JOB_RECONCILED: '完成失敗任務 reconciliation',
+}
+const lifecycleStateLabels: Record<string, string> = { QUEUED: '排隊中', RUNNING: '執行中', SUCCEEDED: '已完成', FAILED: '失敗' }
+
+function formatElapsed(start?: string | null, end?: string | null): string {
+  if (!start || !end) return '—'
+  const seconds = Math.max(0, Math.round((new Date(end).getTime() - new Date(start).getTime()) / 1000))
+  if (seconds < 60) return `${seconds} 秒`
+  const minutes = Math.floor(seconds / 60)
+  const remainder = seconds % 60
+  if (minutes < 60) return `${minutes} 分 ${remainder} 秒`
+  return `${Math.floor(minutes / 60)} 小時 ${minutes % 60} 分`
+}
+
+function ResearchExecutionTimeline({ job, detail, lifecycle, research, loading, onRefresh }: { job: ResearchJob | undefined; detail: ResearchJobDetail | null; lifecycle: JobLifecycleResponse | null; research: ResearchResult | null; loading: boolean; onRefresh: () => void }) {
+  const events = lifecycle?.events ?? []
+  const lastEvent = events.at(-1)
+  const endTime = lastEvent?.created_at ?? job?.heartbeat_at ?? job?.created_at
+  const metadata = (event: LifecycleEvent) => Object.entries(event.metadata_json ?? {}).filter(([, value]) => value !== null && value !== undefined && value !== '')
+  return <section className="panel execution-timeline-panel lifecycle-panel" id="execution-timeline" aria-label="分析執行時間線">
+    <div className="panel-head execution-timeline-head"><div><div className="panel-kicker">P41 / ANALYSIS EXECUTION TIMELINE · 研究工作生命週期</div><h3>分析執行時間線</h3><p className="execution-timeline-intro">從工作建立到輸出驗證，依序呈現 API 保存的執行事件與責任角色。</p></div><div className="execution-timeline-actions"><span className={`state-chip state-${(job?.status ?? 'WAITING').toLowerCase()}`}>{lifecycleStateLabels[job?.status ?? ''] ?? job?.status ?? '等待工作'}</span><button className="button-outline" onClick={onRefresh} disabled={loading}>{loading ? '讀取中…' : '重新整理'}</button></div></div>
+    {job ? <>
+      <div className="execution-detail-head"><div className="execution-job-title"><span>目前研究工作</span><strong>{job.id}</strong><small>{jobTypeLabels[job.job_type] ?? job.job_type} · snapshot {job.snapshot_id ?? '—'}</small></div><div className="execution-release"><span>RELEASE STATE</span><strong>LOCKED</strong><small>{research?.origin ?? 'SYNTHETIC_ONLY'}</small></div></div>
+      <div className="execution-fact-grid"><div><span>背景 worker</span><strong>{detail?.worker ?? '讀取中'}</strong></div><div><span>建立時間</span><strong>{formatDate(job.created_at)}</strong></div><div><span>首次 claim</span><strong>{formatDate(job.claimed_at)}</strong></div><div><span>目前 heartbeat</span><strong>{formatDate(job.heartbeat_at)}</strong></div><div><span>事件數</span><strong>{events.length}</strong></div><div><span>目前耗時</span><strong>{formatElapsed(job.created_at, endTime)}</strong></div></div>
+      {events.length ? <ol className="execution-timeline-list">{events.map((event, index) => { const eventMetadata = metadata(event); return <li className={`execution-event execution-event-${event.state.toLowerCase()}`} key={event.id}><div className="execution-event-marker"><span>{String(index + 1).padStart(2, '0')}</span></div><div className="execution-event-body"><div className="execution-event-top"><strong>{lifecycleActionLabels[event.action] ?? event.action}</strong><span className={`state-chip state-${event.state.toLowerCase()}`}>{lifecycleStateLabels[event.state] ?? event.state}</span></div><div className="execution-event-meta"><span>{event.actor_role} · {event.actor_id}</span><span>{formatDate(event.created_at)}</span><code className="execution-event-action">{event.action}</code><code>{event.event_hash.slice(0, 16)}…</code></div>{event.reason && <p>{event.reason}</p>}{eventMetadata.length > 0 && <details className="execution-event-metadata"><summary>查看事件欄位</summary><div>{eventMetadata.map(([key, value]) => <span key={key}><b>{key}</b> {typeof value === 'object' ? JSON.stringify(value) : String(value)}</span>)}</div></details>}</div></li>})}</ol> : <div className="empty execution-timeline-empty">目前尚無此研究工作的執行事件；事件會由 API 稽核歷程產生。</div>}
+    </> : <div className="empty execution-timeline-empty">先從研究工作目錄選取一筆工作，這裡會顯示其執行詳情。</div>}
+    <div className="lock-note execution-timeline-note">來源：{lifecycle?.source ?? 'job-scoped append-only audit trail'} · scope {lifecycle?.scope ?? 'project'} · 結果狀態：LOCKED。</div>
+  </section>
+}
+
 function ResearchComparisonPanel({ jobs, comparison, loading, onCompare }: { jobs: ResearchJob[]; comparison: ResearchComparison | null; loading: boolean; onCompare: (jobIds: string[]) => Promise<void> }) {
   const eligible = jobs.filter((job) => job.status === 'SUCCEEDED')
   const [selectedIds, setSelectedIds] = useState<string[]>([])
@@ -315,7 +361,7 @@ function SpeciesResearchFlow({ catalog, selectedId, flow, imports, snapshots, jo
   </section>
 }
 
-function ResearchWorkspace({ jobs, selectedJobId, research, lifecycle, comparison, provenance, readiness, selectionPreview, snapshotVerification, comparisonLoading, releaseGate, imports, snapshots, demoCatalog, selectedDemoId, demoFlow, canImport, canFreeze, canJobs, loading, userId, onRefresh, onSelectJob, onCompare, onValidateSelection, onVerifySnapshot, onSelectDemo, onDownloadDemo, onStartDemoIntake, onSubmitDemoIntake, onFlowUpdate, userRole, onReview, onDownload, onCreateRevision, onFreeze, onCreateJob }: { jobs: ResearchJob[]; selectedJobId: string | null; research: ResearchResult | null; lifecycle: JobLifecycleResponse | null; comparison: ResearchComparison | null; provenance: ResearchProvenance | null; readiness: ResearchReadiness | null; selectionPreview: SnapshotSelectionPreview | null; snapshotVerification: SnapshotManifestVerification | null; comparisonLoading: boolean; releaseGate: ReleaseGate | null; imports: ImportBatch[]; snapshots: SnapshotItem[]; demoCatalog: DemoCatalog | null; selectedDemoId: string; demoFlow: DemoFlow | null; canImport: boolean; canFreeze: boolean; canJobs: boolean; loading: boolean; userId: string; onRefresh: () => void; onSelectJob: (job: ResearchJob) => Promise<void>; onCompare: (jobIds: string[]) => Promise<void>; onValidateSelection: (importIds: string[]) => Promise<SnapshotSelectionPreview | null>; onVerifySnapshot: (snapshotId: string) => Promise<void>; onSelectDemo: (id: string) => void; onDownloadDemo: (id: string) => Promise<void>; onStartDemoIntake: (id: string) => Promise<void>; onSubmitDemoIntake: () => Promise<void>; onFlowUpdate: (update: Partial<DemoFlow>) => void; userRole: string; onReview: (decision: 'APPROVE' | 'RETURN', reason: string) => Promise<void>; onDownload: (format: 'csv' | 'pdf' | 'json') => Promise<void>; onCreateRevision: (reason: string) => Promise<void>; onFreeze: (payload: FreezePayload) => Promise<SnapshotItem | null>; onCreateJob: (payload: AnalysisJobPayload) => Promise<ResearchJob | null> }) {
+function ResearchWorkspace({ jobs, selectedJobId, research, lifecycle, jobDetail, comparison, provenance, readiness, selectionPreview, snapshotVerification, comparisonLoading, releaseGate, imports, snapshots, demoCatalog, selectedDemoId, demoFlow, canImport, canFreeze, canJobs, loading, userId, onRefresh, onSelectJob, onCompare, onValidateSelection, onVerifySnapshot, onSelectDemo, onDownloadDemo, onStartDemoIntake, onSubmitDemoIntake, onFlowUpdate, userRole, onReview, onDownload, onCreateRevision, onFreeze, onCreateJob }: { jobs: ResearchJob[]; selectedJobId: string | null; research: ResearchResult | null; lifecycle: JobLifecycleResponse | null; jobDetail: ResearchJobDetail | null; comparison: ResearchComparison | null; provenance: ResearchProvenance | null; readiness: ResearchReadiness | null; selectionPreview: SnapshotSelectionPreview | null; snapshotVerification: SnapshotManifestVerification | null; comparisonLoading: boolean; releaseGate: ReleaseGate | null; imports: ImportBatch[]; snapshots: SnapshotItem[]; demoCatalog: DemoCatalog | null; selectedDemoId: string; demoFlow: DemoFlow | null; canImport: boolean; canFreeze: boolean; canJobs: boolean; loading: boolean; userId: string; onRefresh: () => void; onSelectJob: (job: ResearchJob) => Promise<void>; onCompare: (jobIds: string[]) => Promise<void>; onValidateSelection: (importIds: string[]) => Promise<SnapshotSelectionPreview | null>; onVerifySnapshot: (snapshotId: string) => Promise<void>; onSelectDemo: (id: string) => void; onDownloadDemo: (id: string) => Promise<void>; onStartDemoIntake: (id: string) => Promise<void>; onSubmitDemoIntake: () => Promise<void>; onFlowUpdate: (update: Partial<DemoFlow>) => void; userRole: string; onReview: (decision: 'APPROVE' | 'RETURN', reason: string) => Promise<void>; onDownload: (format: 'csv' | 'pdf' | 'json') => Promise<void>; onCreateRevision: (reason: string) => Promise<void>; onFreeze: (payload: FreezePayload) => Promise<SnapshotItem | null>; onCreateJob: (payload: AnalysisJobPayload) => Promise<ResearchJob | null> }) {
   const selectedJob = jobs.find((job) => job.id === selectedJobId) ?? jobs[0]
   const verified = research?.status === 'SUCCEEDED'
   const report = research?.report ?? {}
@@ -334,7 +380,7 @@ function ResearchWorkspace({ jobs, selectedJobId, research, lifecycle, compariso
 
       <ResearchPreparationPanel imports={imports} snapshots={snapshots} readiness={readiness} selectionPreview={selectionPreview} snapshotVerification={snapshotVerification} canFreeze={canFreeze} canJobs={canJobs} loading={loading} onValidateSelection={onValidateSelection} onVerifySnapshot={onVerifySnapshot} onFreeze={onFreeze} onCreateJob={onCreateJob} />
 
-      <div id="run-lifecycle"><JobLifecyclePanel lifecycle={lifecycle} /></div>
+      <div id="run-lifecycle"><ResearchExecutionTimeline job={selectedJob} detail={jobDetail} lifecycle={lifecycle} research={research} loading={loading} onRefresh={onRefresh} /></div>
 
       <div id="run-comparison"><ResearchComparisonPanel jobs={jobs} comparison={comparison} loading={comparisonLoading} onCompare={onCompare} /></div>
 
@@ -474,6 +520,7 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
   const [qcHistory, setQcHistory] = useState<QCHistoryResponse | null>(null)
   const [jobs, setJobs] = useState<ResearchJob[]>([])
   const [selectedJobId, setSelectedJobId] = useState<string | null>(null)
+  const [jobDetail, setJobDetail] = useState<ResearchJobDetail | null>(null)
   const [research, setResearch] = useState<ResearchResult | null>(null)
   const [lifecycle, setLifecycle] = useState<JobLifecycleResponse | null>(null)
   const [comparison, setComparison] = useState<ResearchComparison | null>(null)
@@ -506,6 +553,11 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
 
   const loadJobContext = async (job: ResearchJob) => {
     setSelectedJobId(job.id)
+    try {
+      setJobDetail(await api<ResearchJobDetail>(`/api/v1/analysis-jobs/${job.id}`))
+    } catch {
+      setJobDetail(null)
+    }
     if (job.status === 'SUCCEEDED') {
       try {
         const [nextResearch, history] = await Promise.all([
@@ -573,6 +625,7 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
         await loadJobContext(selectedJob)
       } else {
         setSelectedJobId(null)
+        setJobDetail(null)
         setResearch(null)
         setComparison(null)
         setProvenance(null)
@@ -879,7 +932,7 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
           <div className="header-status"><span className="status-dot" />{statusLabel}<span className="auth-identity">{user.role} · {user.projectId}</span><button className="icon-button" title="重新整理" onClick={() => refresh().catch((error: Error) => setMessage(error.message))}>↻</button><button className="logout-button" onClick={() => { void logout() }}>登出</button></div>
         </header>
         {message && <div className="notice" role="status">{message}<button onClick={() => setMessage('')} aria-label="關閉訊息">×</button></div>}
-        {active === '資料收件' ? <div className="content"><IntakeWorkspace dashboard={dashboard} canImport={can('import')} userRole={user.role} file={file} onFileChange={setFile} preflight={preflight} busy={busy} onPreflight={submitImport} onSubmit={confirmImport} onIoT={sendSyntheticIoT} onSelectImport={selectImport} selectedImport={selectedImport} /></div> : active === '品質管理' ? <div className="content"><QualityWorkspace dashboard={dashboard} selectedImport={selectedImport} qcHistory={qcHistory} qualitySummary={qualitySummary} onSelectImport={selectImport} canQC={can('qc')} userRole={user.role} loading={busy} onQcReview={reviewImport} onDownload={downloadObservations} /></div> : active === '時間序列' ? <div className="content"><TimeSeriesWorkspace figure={figure} variable={variable} onVariableChange={setVariable} loading={researchLoading} /></div> : active === '研究工作' ? <div className="content"><ResearchWorkspace jobs={jobs} selectedJobId={selectedJobId} research={research} lifecycle={lifecycle} comparison={comparison} provenance={provenance} readiness={readiness} selectionPreview={selectionPreview} snapshotVerification={snapshotVerification} comparisonLoading={comparisonLoading} releaseGate={releaseGate} imports={dashboard?.imports ?? []} snapshots={snapshots} demoCatalog={demoCatalog} selectedDemoId={selectedDemoId} demoFlow={demoFlow} canImport={can('import')} canFreeze={can('freeze')} canJobs={can('jobs')} loading={researchLoading || busy} userId={user.userId} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} onSelectJob={selectResearchJob} onCompare={compareResearchRuns} onValidateSelection={validateSelection} onVerifySnapshot={verifySnapshot} onSelectDemo={setSelectedDemoId} onDownloadDemo={downloadDemoCsv} onStartDemoIntake={startDemoIntake} onSubmitDemoIntake={submitDemoIntake} onFlowUpdate={updateDemoFlow} userRole={user.role} onReview={submitReview} onDownload={downloadResearch} onCreateRevision={createRevision} onFreeze={freezeSnapshot} onCreateJob={createAnalysisJob} /></div> : active === '通知中心' ? <div className="content"><NotificationsWorkspace notifications={notifications.notifications} unreadCount={notifications.unread_count} loading={researchLoading} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} onRead={(id) => { api(`/api/v1/notifications/${id}/read`, { method: 'POST' }).then(() => refresh()).catch((error: Error) => setMessage(error.message)) }} onOpenResearch={() => setActive('研究工作')} /></div> : active === '運維驗收' ? <div className="content"><OperationsWorkspace operations={operations} loading={researchLoading} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} /></div> : active === '失敗任務' ? <div className="content"><DeadLetterWorkspace response={deadLetters} loading={researchLoading || busy} canReconcile={can('admin')} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} onReconcile={() => void reconcileOperations()} /></div> : active === '稽核歷程' ? <div className="content"><AuditWorkspace response={audit} integrity={auditIntegrity} loading={auditLoading} onRefresh={() => void loadAudit()} /></div> : <div className="content"><OverviewWorkspace dashboard={dashboard} figure={figure} variable={variable} onVariableChange={setVariable} canImport={can('import')} userRole={user.role} file={file} onFileChange={setFile} preflight={preflight} busy={busy} onPreflight={submitImport} onSubmit={confirmImport} onIoT={sendSyntheticIoT} onNavigate={setActive} research={research} /></div>}
+        {active === '資料收件' ? <div className="content"><IntakeWorkspace dashboard={dashboard} canImport={can('import')} userRole={user.role} file={file} onFileChange={setFile} preflight={preflight} busy={busy} onPreflight={submitImport} onSubmit={confirmImport} onIoT={sendSyntheticIoT} onSelectImport={selectImport} selectedImport={selectedImport} /></div> : active === '品質管理' ? <div className="content"><QualityWorkspace dashboard={dashboard} selectedImport={selectedImport} qcHistory={qcHistory} qualitySummary={qualitySummary} onSelectImport={selectImport} canQC={can('qc')} userRole={user.role} loading={busy} onQcReview={reviewImport} onDownload={downloadObservations} /></div> : active === '時間序列' ? <div className="content"><TimeSeriesWorkspace figure={figure} variable={variable} onVariableChange={setVariable} loading={researchLoading} /></div> : active === '研究工作' ? <div className="content"><ResearchWorkspace jobs={jobs} selectedJobId={selectedJobId} research={research} lifecycle={lifecycle} jobDetail={jobDetail} comparison={comparison} provenance={provenance} readiness={readiness} selectionPreview={selectionPreview} snapshotVerification={snapshotVerification} comparisonLoading={comparisonLoading} releaseGate={releaseGate} imports={dashboard?.imports ?? []} snapshots={snapshots} demoCatalog={demoCatalog} selectedDemoId={selectedDemoId} demoFlow={demoFlow} canImport={can('import')} canFreeze={can('freeze')} canJobs={can('jobs')} loading={researchLoading || busy} userId={user.userId} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} onSelectJob={selectResearchJob} onCompare={compareResearchRuns} onValidateSelection={validateSelection} onVerifySnapshot={verifySnapshot} onSelectDemo={setSelectedDemoId} onDownloadDemo={downloadDemoCsv} onStartDemoIntake={startDemoIntake} onSubmitDemoIntake={submitDemoIntake} onFlowUpdate={updateDemoFlow} userRole={user.role} onReview={submitReview} onDownload={downloadResearch} onCreateRevision={createRevision} onFreeze={freezeSnapshot} onCreateJob={createAnalysisJob} /></div> : active === '通知中心' ? <div className="content"><NotificationsWorkspace notifications={notifications.notifications} unreadCount={notifications.unread_count} loading={researchLoading} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} onRead={(id) => { api(`/api/v1/notifications/${id}/read`, { method: 'POST' }).then(() => refresh()).catch((error: Error) => setMessage(error.message)) }} onOpenResearch={() => setActive('研究工作')} /></div> : active === '運維驗收' ? <div className="content"><OperationsWorkspace operations={operations} loading={researchLoading} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} /></div> : active === '失敗任務' ? <div className="content"><DeadLetterWorkspace response={deadLetters} loading={researchLoading || busy} canReconcile={can('admin')} onRefresh={() => refresh().catch((error: Error) => setMessage(error.message))} onReconcile={() => void reconcileOperations()} /></div> : active === '稽核歷程' ? <div className="content"><AuditWorkspace response={audit} integrity={auditIntegrity} loading={auditLoading} onRefresh={() => void loadAudit()} /></div> : <div className="content"><OverviewWorkspace dashboard={dashboard} figure={figure} variable={variable} onVariableChange={setVariable} canImport={can('import')} userRole={user.role} file={file} onFileChange={setFile} preflight={preflight} busy={busy} onPreflight={submitImport} onSubmit={confirmImport} onIoT={sendSyntheticIoT} onNavigate={setActive} research={research} /></div>}
         <footer className="footer"><span>智慧水產養殖科研與風險預測平台 · 本機測試資料</span><span>研究引擎以唯讀方式保留 · <a href="/api/docs" target="_blank" rel="noreferrer">API 文件 ↗</a></span></footer>
       </section>
     </main>
