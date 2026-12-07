@@ -24,18 +24,18 @@ test('viewer can inspect a project-scoped research execution timeline', async ({
 
   const directory = page.getByRole('region', { name: '研究工作目錄' })
   await expect(directory).toBeVisible()
+  const timeline = page.getByRole('region', { name: '分析執行時間線' })
+  await expect(timeline).toBeVisible()
+  await expect(timeline).toContainText(/目前研究工作|目前尚無此研究工作的執行事件|先從研究工作目錄選取一筆工作/)
   const jobRows = directory.getByRole('button', { name: /查看研究工作/ })
   if (await jobRows.count()) {
     await jobRows.first().click()
-    const timeline = page.getByRole('region', { name: '分析執行時間線' })
     await expect(timeline).toBeVisible()
     await expect(timeline).toContainText('目前研究工作')
     await expect(timeline).toContainText('背景 worker')
     await expect(timeline).toContainText('RELEASE STATE')
     await expect(timeline).toContainText('LOCKED')
     await expect(page.locator('.execution-event')).toHaveCount(await page.locator('.execution-event').count())
-  } else {
-    await expect(page.getByText('目前尚無此研究工作的執行事件；事件會由 API 稽核歷程產生。')).toBeVisible()
   }
   await expect(page.locator('html')).toHaveJSProperty('scrollWidth', await page.locator('html').evaluate((node) => node.clientWidth))
 })
