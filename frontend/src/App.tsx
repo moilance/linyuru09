@@ -712,6 +712,7 @@ function AuthenticatedWorkspace({ user, logout }: { user: AuthUser; logout: () =
     setBusy(true)
     try {
       const result = await api<{ job: ResearchJob; worker: string }>('/api/v1/analysis-jobs', { method: 'POST', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify(payload) })
+      setSelectedJobId(result.job.id)
       setMessage(`研究工作已入列：${result.job.status} · ${result.worker}；release state 仍為 LOCKED。`)
       await refresh()
       return result.job
